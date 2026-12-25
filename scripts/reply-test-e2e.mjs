@@ -28,7 +28,7 @@ async function open({ width = 390, height = 844, scale = 1, ...options } = {}) {
   const problems = [];
   const requests = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load resource|_vercel/.test(m.text()) && problems.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load resource|_vercel|non-existent route: \/nope/.test(m.text()) && problems.push(m.text()));
   page.on('request', (r) => requests.push(`${r.method()} ${r.url()}`));
   return { context, page, problems, requests };
 }

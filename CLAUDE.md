@@ -155,3 +155,17 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 | 4 | 400 | 3/6 | Synthesis prompt — RAG |
 | 5 | 250 | 2/3 | Live search — build playbook |
 | 6 | 0 | auto | Completion only |
+
+---
+
+## The Reply Test
+
+A standalone five-minute exercise at `/reply-test` about writing work emails with AI. Not linked from the homepage. Full notes: `docs/reply-test/README.md`.
+
+- Page: `src/pages/ReplyTest.tsx` (lazy route in `App.tsx`); everything else in `src/features/reply-test/`
+- Shared contract, 14 curated scenarios, validators and prompts: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions
+- sessionStorage key: `untutorial-reply-test` (tab only; never touches the two course keys)
+- **Curated by default.** The `reply-test` edge function and the `reply_test_counters` migration exist for optional live generation. Live needs `VITE_REPLY_TEST_LIVE=true` plus every `REPLY_TEST_*` secret, a dedicated API key and a daily call cap. Anything missing means curated
+- Bump `ROUND_PROMPT_VERSION` / `REPLY_PROMPT_VERSION` in `prompts.ts` whenever a prompt changes
+- `vite.config.ts` writes `dist/reply-test/index.html` with this page's share text and `noindex`. To allow indexing, set `indexable` in `src/features/reply-test/page-meta.json`
+- Tests: `npm test`, plus `scripts/reply-test-e2e.mjs` in a browser
