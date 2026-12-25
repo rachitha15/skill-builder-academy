@@ -138,6 +138,7 @@ section('refresh and history', async () => {
   const decided = await page.locator('input[name="decision"]').nth(0).isChecked();
   check('browser Back returns to the decision with the choice kept', decided);
   await page.goBack();
+  await page.getByText('Step 1 of 4').waitFor();
   check('browser Back again returns to the scenario', (await heading(page)) === title);
   await page.goForward();
   await page.goForward();
@@ -220,17 +221,16 @@ section('history after start over', async () => {
   for (let i = 0; i < 5; i++) await button(page, 'Back').click();
   await page.locator('input[name="decision"]').nth(1).check();
   await page.goForward();
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(400);
   check('Forward stays put when the next step needs a new reply', /Step 2 of 4/.test(await page.getByText(/Step \d of 4/).innerText()) && !(await page.getByText('Second situation').count()));
   await button(page, 'Show my improved reply').click();
   await page.getByTestId('improved-reply').waitFor();
-  const steps = [];
-  for (let i = 0; i < 2; i++) {
+  let moved = true;
+  for (const step of ['Step 2', 'Step 1']) {
     await page.goBack();
-    await page.waitForTimeout(100);
-    steps.push((await page.getByText(/Step \d of 4/).innerText()).slice(0, 6));
+    moved = moved && (await page.getByText(`${step} of 4`).waitFor({ timeout: 2_000 }).then(() => true, () => false));
   }
-  check('every Back press after that moves one step', steps.join() === 'Step 2,Step 1', steps.join());
+  check('every Back press after that moves one step', moved);
   await context.close();
 });
 
