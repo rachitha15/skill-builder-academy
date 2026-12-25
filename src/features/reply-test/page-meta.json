@@ -1,0 +1,13 @@
+{
+  "indexable": false,
+  "replyTest": {
+    "title": "The Reply Test: write better work emails with AI | Untutorial",
+    "description": "Try a realistic workplace situation, make one decision and take home your own AI writing playbook. About five minutes. Free, no sign-up.",
+    "url": "https://untutorial.in/reply-test"
+  },
+  "site": {
+    "title": "Untutorial — Learn AI by Building",
+    "description": "Hands-on AI courses. Build Claude Skills, RAG pipelines, and more by doing — not watching.",
+    "url": "https://untutorial.in"
+  }
+}
