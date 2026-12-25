@@ -5,7 +5,7 @@ import { durationBucket, sourceFrom } from './analytics';
 import type { RoundNumber } from './core';
 import type { ReplyTestService } from './service';
 import { ServiceError, curatedReply, curatedRound } from './service';
-import { createInitialState, loadState, positionOf, reducer, replyIsCurrent, roundAt, saveState, screenAt } from './state-machine';
+import { createInitialState, loadState, positionOf, reachable, reducer, replyIsCurrent, roundAt, saveState, screenAt } from './state-machine';
 
 const newId = (): string => {
   // randomUUID needs a secure context; a phone opening a LAN preview doesn't have one.
@@ -18,8 +18,11 @@ const newId = (): string => {
 };
 
 interface HistoryState {
+  /** Position this entry shows. */
   replyTest?: number;
-  base?: number;
+  /** How many of our own entries come before this one, and the position the last of them shows. */
+  depth?: number;
+  previous?: number;
 }
 
 export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
@@ -50,25 +53,38 @@ export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
   // adds a history entry. The reducer stays in charge: it only accepts positions
   // whose data exists.
   const entryKey = useRef(location.key);
+  /** True between Start over and the browser arriving back at the first entry. */
+  const rewinding = useRef(false);
+  const writeEntry = (next: number, forward: boolean) =>
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: !forward,
+      state: (forward
+        ? { replyTest: next, depth: (history.depth ?? 0) + 1, previous: history.replyTest ?? 0 }
+        : { ...history, replyTest: next }) satisfies HistoryState,
+    });
   useEffect(() => {
     if (location.key === entryKey.current) return;
     entryKey.current = location.key;
     if (navigationType !== 'POP') return;
+    rewinding.current = false;
     inFlight.current?.abort();
-    dispatch({ type: 'GO_TO', position: (location.state as HistoryState | null)?.replyTest ?? 0 });
-  }, [location.key, location.state, navigationType]);
+    const wanted = history.replyTest ?? 0;
+    const target = reachable(latest.current, wanted);
+    dispatch({ type: 'GO_TO', position: target });
+    // This entry points at a step that no longer exists, and the screen isn't changing,
+    // so the effect below won't correct it.
+    if (target === latest.current.position && target !== wanted) writeEntry(target, false);
+    // Runs when the URL entry changes. Everything else it reads is current by then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   const mounted = useRef(false);
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
     const current = history.replyTest ?? 0;
-    if (current === position) return;
-    const forward = !first && position > current;
-    navigate(`${location.pathname}${location.search}${location.hash}`, {
-      replace: !forward,
-      state: { replyTest: position, base: forward ? history.base ?? current : position } satisfies HistoryState,
-    });
+    if (current === position || rewinding.current) return;
+    writeEntry(position, !first && position > current);
     // Runs when the exercise moves, not when the URL does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position]);
@@ -79,9 +95,9 @@ export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
   }, []);
 
   const back = useCallback(() => {
-    if (history.replyTest === position && position > (history.base ?? 0)) navigate(-1);
+    if (history.replyTest === position && history.depth && history.previous === position - 1) navigate(-1);
     else goTo(position - 1);
-  }, [goTo, history.base, history.replyTest, navigate, position]);
+  }, [goTo, history.depth, history.previous, history.replyTest, navigate, position]);
 
   // -- Requests -----------------------------------------------------------------
 
@@ -120,7 +136,7 @@ export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
       dispatch({ type: 'REQUEST', op: 'reply', requestId, roundNumber: n });
       track('decision_submitted', { roundNumber: n, decisionId: active.decisionId, mode: active.mode });
       try {
-        const input = { exerciseId: s.exerciseId, round: active, decisionId: active.decisionId, toneId: s.toneId, preferProse: s.preferProse, requestId };
+        const input = { exerciseId: s.exerciseId, round: active, decisionId: active.decisionId, toneId: active.toneId, preferProse: active.preferProse, requestId };
         const result = useCurated ? curatedReply(input) : await service.getReply(input, controller.signal);
         dispatch({ type: 'REPLY_READY', requestId, result });
         if (useCurated) track('fallback_shown', { roundNumber: n, mode: 'curated' });
@@ -174,7 +190,12 @@ export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
     inFlight.current?.abort();
     track('restart');
     dispatch({ type: 'RESTART', exerciseId: newId() });
-  }, [track]);
+    // Rewind to our first entry, so Back leaves the page instead of replaying old steps.
+    if (history.depth) {
+      rewinding.current = true;
+      navigate(-history.depth);
+    }
+  }, [history.depth, navigate, track]);
 
   /** After a failure: try the same thing once more, or switch to labelled curated content. */
   const recover = useCallback(

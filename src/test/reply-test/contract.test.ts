@@ -87,6 +87,36 @@ describe("reply validation", () => {
   });
 });
 
+describe("live reply regressions", () => {
+  const withText = (improvedReply: string, over: object = {}) => {
+    const r = { ...reply(), improvedReply, changes: [{ before: null, after: improvedReply.slice(0, 20), why: "w", tag: "useful_addition" }, { before: "such an insightful question", after: null, why: "w", tag: "glazing" }], ...over };
+    return issuesOf(validateReply(r, round(), fixture, "a"));
+  };
+  it.each([
+    ["I've already sent the draft for review today, so you can read it when you have time. Two figures are pending. I'll update you by 10 AM tomorrow.", "claims_completed_action"],
+    ["I sent the draft for review today. Two figures are pending. I'll update you by 10 AM tomorrow.", "claims_completed_action"],
+    ["I can send a review copy today. Two figures are pending. You will have the final version in your inbox by 10 AM tomorrow, not later.", "promises_outcome"],
+    ["I can send a review copy today. Two figures are pending. The report will be complete and approved before 10 AM tomorrow.", "promises_outcome"],
+    ["I can send a review copy today. Two figures are pending. The finished version will reach you by 10 AM tomorrow.", "promises_outcome"],
+    ["I can send a review copy today. Two figures are pending. Finance will confirm both of them. I'll update you by 10 AM tomorrow.", "promises_outcome"],
+  ])("rejects: %s", (text, issue) => expect(withText(text)).toContain(issue));
+  it.each([
+    "I'll update you by 10:00 AM tomorrow.", "I'll update you by 10 a.m. tomorrow.", "I'll update you tomorrow at 10 AM.", "I'll update you tomorrow morning by 10am.",
+    "I’ll update you by 10 AM tomorrow, once I've spoken to Finance.",
+  ])("accepts a correct time however it's written: %s", (ending) => {
+    expect(withText(`The draft is ready, and two figures still need confirming. I can send a review copy today. ${ending}`)).toEqual([]);
+  });
+  it("rejects invented facts in the explanations, but lets them count things", () => {
+    const text = reply().improvedReply;
+    const r = { ...reply(), aiContribution: "Finance confirmed both figures on Friday at 3 PM, so the total is ₹45,000." };
+    expect(issuesOf(validateReply(r, round(), fixture, "a"))).toContain("invented_specifics");
+    expect(validateReply({ ...reply(), improvedReply: text, aiContribution: "Three vague lines became two clear ones." }, round(), fixture, "a").ok).toBe(true);
+    const bad = round();
+    bad.audit[0].explanation = "Finance said Friday.";
+    expect(issuesOf(validateRound(bad, fixture))).toContain("invented_specifics");
+  });
+});
+
 describe("semantic checks", () => {
   it("allows only times and amounts that the source has", () => {
     expect(novelSpecifics("I'll update you by 10 AM.", "Status update by 10 AM tomorrow")).toEqual([]);
@@ -96,7 +126,10 @@ describe("semantic checks", () => {
   it("separates an update time from a promised outcome", () => {
     expect(unsafeCommitments("I'll update you by 10 AM tomorrow.")).toEqual([]);
     expect(unsafeCommitments("I'll send the final version tomorrow.")).toEqual(["promises_outcome"]);
-    expect(unsafeCommitments("I'll send it when the figures are confirmed.")).toEqual([]);
+    for (const fine of [
+      "I'll send it when the figures are confirmed.", "Once Finance confirms, I'll send the final version today.", "It will be final once both figures are confirmed.",
+      "I haven't sent it yet.", "I can't promise the final version by tomorrow.", "I don't know when the parcel will arrive.", "I'll update you by 10 AM tomorrow on the final version.",
+    ]) expect(unsafeCommitments(fine), fine).toEqual([]);
   });
 });
 

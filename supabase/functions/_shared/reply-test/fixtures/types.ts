@@ -58,5 +58,8 @@ export interface ScenarioFixture extends ScenarioTemplate {
 
 // Shared pattern fragments for branch rules.
 export const PENDING =
-  "pending|unconfirmed|(?:not|n't)(?: yet)?(?: been)? (?:yet )?(?:confirmed|verified|tested|matched|known|clear|identified)|don't (?:yet )?know|do not (?:yet )?know|outstanding|awaiting|waiting (?:for|on)|to be confirmed|unmatched|unknown|yet to be|haven't (?:yet )?(?:found|tested|identified)|have not (?:yet )?(?:found|tested|identified)|still open";
-export const BY_TEN = "10 ?AM tomorrow|tomorrow (?:by|before) 10 ?AM";
+  "pending|unconfirmed|(?:not|n't)(?: yet)?(?: been)? (?:yet )?(?:confirmed|verified|tested|matched|known|clear|identified)|don't (?:yet )?know|do not (?:yet )?know|outstanding|awaiting|waiting (?:for|on)|to be confirmed|unmatched|unknown|unverified|untested|yet to be|need(?:s|ed)? (?:confirming|confirmation|checking|to be confirmed)|haven't (?:yet )?(?:found|tested|identified)|have not (?:yet )?(?:found|tested|identified)|still open";
+// Times reach these patterns normalised to "10 AM" (see normaliseTimes in validation.ts).
+const byTomorrow = (time: string) => `${time} tomorrow|tomorrow(?: morning| afternoon)?,? (?:by|before|at) ${time}`;
+export const BY_TEN = byTomorrow("10 ?AM");
+export const BY_FIVE = byTomorrow("5 ?PM");

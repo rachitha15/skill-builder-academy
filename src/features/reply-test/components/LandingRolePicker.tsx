@@ -12,7 +12,7 @@ export function LandingRolePicker({ roleId, onRole, disabled }: { roleId: RoleId
       </p>
       <fieldset disabled={disabled}>
         <legend className="mb-3 font-semibold">Pick the work closest to yours</legend>
-        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2">
           {ROLE_IDS.map((id) => (
             <ChoiceCard key={id} compact name="role" value={id} label={ROLE_LABELS[id]} checked={roleId === id} onChange={() => onRole(id)} disabled={disabled} />
           ))}

@@ -84,7 +84,7 @@ At the end of the day, robust stock visibility is the foundation of operational 
           replies: {
             direct_professional: "Not yet. {{Both warehouse counts are in, but one supplier hasn't confirmed its incoming quantity.}} I'd rather hold the summary than have you reorder from a number that could change. <<I'll update you by 10 AM tomorrow.>>",
             warm_conversational: "Hi, not quite, and I'm sorry that holds up your afternoon. {{Both warehouse counts are in, but one supplier hasn't confirmed its quantity yet.}} I'd like to wait for that so you don't have to redo the plan. <<I'll let you know where we are by 10 AM tomorrow.>>",
-            formal_precise: "The summary is not yet complete. {{Counts from both warehouses are included, but one supplier has not confirmed its incoming quantity.}} I recommend holding reorder decisions until that figure is available. <<I will provide a status update by 10 AM tomorrow.>>",
+            formal_precise: "The summary is not yet complete. {{Counts from both warehouses are included, but one supplier has not confirmed its incoming quantity.}} I will hold the summary until that figure is confirmed, so that reorders are not based on a number that may change. <<I will provide a status update by 10 AM tomorrow.>>",
           },
           aiContribution: "Naming the missing supplier quantity shows your manager the risk in planning today.",
           humanDecision: "You chose to hold the summary until the supplier confirms.",
@@ -139,7 +139,7 @@ At the end of the day, robust stock visibility is the foundation of operational 
       b: {
         label: "Swap the printer before you go",
         tradeoff: "Costs a 15-minute stop now, for a lower chance of a jam overnight.",
-        strategy: "Offer to swap in the spare before leaving, with a 15-minute stop. Say the cause is unknown and that you can take calls until 7 PM.",
+        strategy: "Swap in the spare before leaving, with a 15-minute stop. Say the cause is unknown and that you can take calls until 7 PM.",
         allowedFactIds: ["f1", "f2", "f4", "f5"],
         must: ["spare", "15[- ]minute|15 minutes", "jam", PENDING + "|don't know why|no cause|not known|cause is", "7 ?PM"],
         mustNot: ["beside the line"],
@@ -183,15 +183,15 @@ You're in fantastic hands with this setup. Here's to a smooth, successful, and s
           },
           aiContribution: "Leaving the spare printer ready gives the night shift a plan if it jams again.",
           humanDecision: "You chose to keep the line running and leave the spare on standby.",
-          additionWhy: "The lead now has a next step if the printer jams at midnight.",
+          additionWhy: "The lead now has a next step if the printer jams overnight.",
           alternativeNote: "If a jam overnight would be costly, a 15-minute swap now may be the better trade.",
           lesson: "In a handover, say what happened, what's still unknown and what to do if it happens again.",
         },
         b: {
           replies: {
-            direct_professional: "Here's what matters for tonight. [[The label printer jammed three times today, and the line has run without stopping since 2 PM.|<<We haven't found the cause.>>|{{I can swap in the spare before I leave, which means a 15-minute stop.}}]] You can call me until 7 PM.",
-            warm_conversational: "Hi, a quick heads-up before you start. [[The label printer jammed three times today, though it's been fine since 2 PM.|<<We haven't found out why.>>|{{I'd like to swap in the spare before I leave so you're less likely to be stuck with it, which means a 15-minute stop.}}]] Call me any time until 7 PM.",
-            formal_precise: "Please note the following before you begin. [[The label printer jammed three times today; the line has run without stopping since 2 PM.|<<The cause has not yet been identified.>>|{{I can replace the printer with the spare before I leave, which requires a 15-minute stop.}}]] I can take calls until 7 PM.",
+            direct_professional: "Here's what matters for tonight. [[The label printer jammed three times today, and the line has run without stopping since 2 PM.|<<We haven't found the cause.>>|{{I'll swap in the spare before I leave, so expect a 15-minute stop.}}]] You can call me until 7 PM.",
+            warm_conversational: "Hi, a quick heads-up before you start. [[The label printer jammed three times today, though it's been fine since 2 PM.|<<We haven't found out why.>>|{{I'll swap in the spare before I leave to lower the chance of another one, so expect a 15-minute stop.}}]] Call me any time until 7 PM.",
+            formal_precise: "Please note the following before you begin. [[The label printer jammed three times today; the line has run without stopping since 2 PM.|<<The cause has not yet been identified.>>|{{I will replace the printer with the spare before I leave, which requires a 15-minute stop.}}]] I can take calls until 7 PM.",
           },
           aiContribution: "Swapping the printer while you're still there moves the disruption to a time you can manage.",
           humanDecision: "You chose a short stop now to lower the chance of a jam overnight.",

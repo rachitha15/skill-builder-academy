@@ -18,12 +18,16 @@ export interface RoundResult {
 }
 export interface RoundSlot extends RoundResult {
   decisionId: DecisionId | null;
+  /** Kept per round, so each round's choices always match its own reply. */
+  toneId: ToneId;
+  preferProse: boolean;
   reply: ReplyResult | null;
 }
 export interface ExerciseState {
   version: 1;
   exerciseId: string;
   roleId: RoleId;
+  /** Last voice chosen: the starting point for the next round. */
   toneId: ToneId;
   preferProse: boolean;
   startedAt: number | null;
@@ -62,20 +66,25 @@ export function createInitialState(exerciseId: string): ExerciseState {
   };
 }
 
-/** The furthest position at or before `wanted` whose data exists. */
+/** The furthest position up to `wanted` that can be reached without skipping a missing step. */
 export function reachable(state: ExerciseState, wanted: number): number {
-  for (let p = Math.max(0, Math.min(LAST_POSITION, wanted)); p > 0; p--) {
-    const slot = state.rounds[roundAt(p)];
-    const needsReply = screenAt(p) === 'reveal' || screenAt(p) === 'playbook';
-    if (slot && (!needsReply || slot.reply)) return p;
+  let position = 0;
+  while (position < Math.min(LAST_POSITION, wanted)) {
+    const next = position + 1;
+    const slot = state.rounds[roundAt(next)];
+    const needsReply = screenAt(next) === 'reveal' || screenAt(next) === 'playbook';
+    if (!slot || (needsReply && !slot.reply) || (next === 5 && !state.rounds[1]?.reply)) break;
+    position = next;
   }
-  return 0;
+  return position;
 }
 
 export function replyIsCurrent(state: ExerciseState): boolean {
   const slot = state.rounds[roundAt(state.position)];
-  return !!slot?.reply && slot.reply.decisionId === slot.decisionId && slot.reply.toneId === state.toneId && slot.reply.preferProse === state.preferProse;
+  return !!slot?.reply && slot.reply.decisionId === slot.decisionId && slot.reply.toneId === slot.toneId && slot.reply.preferProse === slot.preferProse;
 }
+
+const activeSlot = (state: ExerciseState): RoundSlot | null => state.rounds[roundAt(state.position)];
 
 /** Updates the round on screen, dropping a reply that no longer matches the choices. */
 function withActiveSlot(state: ExerciseState, patch: Partial<RoundSlot>): ExerciseState {
@@ -90,11 +99,11 @@ export function reducer(state: ExerciseState, action: Action): ExerciseState {
     case 'SET_ROLE':
       return state.pending ? state : { ...state, roleId: action.roleId, error: null };
     case 'SET_TONE':
-      if (state.pending || action.toneId === state.toneId) return state;
-      return withActiveSlot({ ...state, toneId: action.toneId, error: null }, { reply: null });
+      if (state.pending || action.toneId === activeSlot(state)?.toneId) return state;
+      return withActiveSlot({ ...state, toneId: action.toneId, error: null }, { toneId: action.toneId, reply: null });
     case 'SET_PROSE':
-      if (state.pending || action.preferProse === state.preferProse) return state;
-      return withActiveSlot({ ...state, preferProse: action.preferProse, error: null }, { reply: null });
+      if (state.pending || action.preferProse === activeSlot(state)?.preferProse) return state;
+      return withActiveSlot({ ...state, preferProse: action.preferProse, error: null }, { preferProse: action.preferProse, reply: null });
     case 'SET_DECISION': {
       const slot = state.rounds[roundAt(state.position)];
       if (state.pending || !slot || slot.decisionId === action.decisionId) return state;
@@ -113,7 +122,7 @@ export function reducer(state: ExerciseState, action: Action): ExerciseState {
         pending: null,
         error: null,
         position: positionOf(n, 'scenario'),
-        rounds: { ...state.rounds, [n]: { ...action.result, decisionId: null, reply: null } },
+        rounds: { ...state.rounds, [n]: { ...action.result, decisionId: null, toneId: state.toneId, preferProse: state.preferProse, reply: null } },
       };
     }
     case 'REPLY_READY': {
@@ -191,6 +200,6 @@ export function loadState(now = Date.now()): ExerciseState | null {
 function slotIsValid(slot: RoundSlot | null, n: RoundNumber): boolean {
   if (slot === null) return true;
   const fixture = getFixture(slot.round.scenario.roleId, n);
-  if (!validateRound(slot.round, fixture).ok) return false;
+  if (!TONE_IDS.includes(slot.toneId) || typeof slot.preferProse !== 'boolean' || !validateRound(slot.round, fixture).ok) return false;
   return slot.reply === null || validateReply(slot.reply.content, slot.round, fixture, slot.reply.decisionId).ok;
 }

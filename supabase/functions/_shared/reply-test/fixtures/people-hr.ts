@@ -58,7 +58,7 @@ Ultimately, great onboarding is a testament to who we are as a people-first orga
         { tag: "missing_next_step", quote: null, explanation: "Your manager wants to share it today, but nothing says how or when they'll get it.", factIds: ["f3", "f4"] },
         { tag: "glazing", quote: "What a thoughtful question!", explanation: "It's a routine question about a document. Your manager is waiting for the answer.", factIds: [] },
         { tag: "antithesis", quote: "Onboarding is not just a checklist, but the beginning of someone's story with us.", explanation: "Your manager asked for the checklist.", factIds: [] },
-        { tag: "forced_structure", quote: "a warm, welcoming, and wonderful experience", explanation: "Three words that mean the same thing, added for rhythm.", factIds: [] },
+        { tag: "forced_structure", quote: "a warm, welcoming, and wonderful experience", explanation: "Three vague words chosen for rhythm. None of them says what's in the plan.", factIds: [] },
         { tag: "grand_conclusion", quote: "Ultimately, great onboarding is a testament to who we are as a people-first organisation. Here's to new beginnings!", explanation: "A toast in place of a next step.", factIds: [] },
       ],
       aiInsight: "One open session doesn't make the plan unusable. The team lead could start arranging introductions today if the laptop session is marked as to be confirmed.",
@@ -138,10 +138,10 @@ Ultimately, great onboarding is a testament to who we are as a people-first orga
       b: {
         label: "“I'll reply after I've checked”",
         tradeoff: "The answer will be better thought through, but the person waits.",
-        strategy: "Suggest the manager says today that they've received the request and will come back to it. Offer a 20-minute call tomorrow to go through cover.",
-        allowedFactIds: ["f2", "f4"],
-        must: ["today", "20[- ]minute|20 minutes", "tomorrow", "cover"],
-        mustNot: ["\\bform\\b"],
+        strategy: "Suggest the manager says today that they've received the request and will come back to it. Offer a 20-minute call tomorrow to go through cover and the standard form.",
+        allowedFactIds: ["f1", "f2", "f4"],
+        must: ["today", "20[- ]minute|20 minutes", "tomorrow", "cover", "\\bform\\b"],
+        mustNot: ["(?:send|share) [^.]*\\bform\\b"],
       },
       unsure: {
         tradeoff: "Finds out what the manager is worried about first.",
@@ -191,9 +191,9 @@ At the end of the day, happy people build happy workplaces, and happy workplaces
         },
         b: {
           replies: {
-            direct_professional: "Yes. <<Today, just tell them you've received the request and will come back to them once you've looked at cover.>> Don't say yes or no yet. {{I can do a 20-minute call tomorrow to go through it with you.}} Does that work?",
-            warm_conversational: "Of course. <<For today, let them know you've got the request and want to look into it properly before you answer.>> There's no need to say yes or no yet. {{How about a 20-minute call tomorrow to work out whether the team can cover those days?}}",
-            formal_precise: "Yes. <<I suggest that you confirm receipt today and explain that you will respond once you have considered cover.>> Please avoid indicating a decision at this stage. {{I am available for a 20-minute call tomorrow to discuss it with you.}} Please let me know if that would suit you.",
+            direct_professional: "Yes. <<Today, just tell them you've received the request and will come back to them once you've looked at cover.>> Don't say yes or no yet. {{I can do a 20-minute call tomorrow to go through cover and the standard request form with you.}} Does that work?",
+            warm_conversational: "Of course. <<For today, let them know you've got the request and want to look into it properly before you answer.>> There's no need to say yes or no yet. {{How about a 20-minute call tomorrow to work out whether the team can cover those days?}} There's a standard request form too, and we can go through it then.",
+            formal_precise: "Yes. <<I suggest that you confirm receipt today and explain that you will respond once you have considered cover.>> Please avoid indicating a decision at this stage. {{I am available for a 20-minute call tomorrow to discuss cover and the standard request form.}} Please let me know if that would suit you.",
           },
           aiContribution: "A short, honest “I've got this and I'm looking into it” means the manager doesn't have to rush.",
           humanDecision: "You chose to have the manager check cover before saying more.",

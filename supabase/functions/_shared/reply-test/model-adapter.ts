@@ -20,7 +20,7 @@ export interface ModelAdapter {
 export type ModelFailure = "rate_limited" | "timeout" | "upstream" | "rejected" | "refusal" | "truncated" | "invalid_json";
 /** Carries a stable code only. Provider error bodies are dropped on purpose. */
 export class ModelError extends Error {
-  constructor(readonly kind: ModelFailure) {
+  constructor(readonly kind: ModelFailure, readonly usage: { inputTokens: number; outputTokens: number } = { inputTokens: 0, outputTokens: 0 }) {
     super(kind);
     this.name = "ModelError";
   }
@@ -75,18 +75,16 @@ export function createAnthropicAdapter(options: AnthropicOptions): ModelAdapter 
         if (error instanceof ModelError) throw error;
         throw new ModelError(signal.aborted ? "timeout" : "upstream");
       }
-      if (data.stop_reason === "refusal") throw new ModelError("refusal");
-      if (data.stop_reason === "max_tokens") throw new ModelError("truncated");
-      if (data.stop_reason !== "end_turn") throw new ModelError("invalid_json");
+      // Unusable answers are still billed, so their usage goes to the log too.
+      const usage = { inputTokens: data.usage?.input_tokens ?? 0, outputTokens: data.usage?.output_tokens ?? 0 };
+      if (data.stop_reason === "refusal") throw new ModelError("refusal", usage);
+      if (data.stop_reason === "max_tokens") throw new ModelError("truncated", usage);
+      if (data.stop_reason !== "end_turn") throw new ModelError("invalid_json", usage);
       const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
       try {
-        return {
-          json: JSON.parse(text),
-          inputTokens: data.usage?.input_tokens ?? 0,
-          outputTokens: data.usage?.output_tokens ?? 0,
-        };
+        return { json: JSON.parse(text), ...usage };
       } catch {
-        throw new ModelError("invalid_json");
+        throw new ModelError("invalid_json", usage);
       }
     },
   };

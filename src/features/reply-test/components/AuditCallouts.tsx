@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { cn } from '@/lib/utils';
 import type { AuditItem } from '../core';
 import { STYLE_PATTERNS, STYLE_TAGS, groupAudit, isSubstanceTag, tagLabel } from '../core';
+import { DraftText } from './DraftText';
 import { focusRing, secondaryButton } from './ui';
 
 export const INITIAL_CALLOUTS = 2;
@@ -43,11 +44,11 @@ export function HighlightedDraft({ baseline, items }: { baseline: string; items:
               isSubstanceTag(s.item.tag) ? 'bg-destructive/25 decoration-destructive decoration-2' : 'bg-secondary/15 decoration-secondary decoration-dotted decoration-2',
             )}
           >
-            {s.text}
+            <DraftText text={s.text} />
             <sup className="ml-0.5 select-none font-bold no-underline"><span className="sr-only"> (issue </span>{s.number}<span className="sr-only">)</span></sup>
           </mark>
         ) : (
-          <span key={i}>{s.text}</span>
+          <span key={i}><DraftText text={s.text} /></span>
         ),
       )}
     </div>

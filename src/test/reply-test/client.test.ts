@@ -35,6 +35,16 @@ describe("state machine", () => {
       { type: "SET_DECISION", decisionId: "a" }, { type: "SET_TONE", toneId: "formal_precise" }, { type: "SET_PROSE", preferProse: false },
     ] as const) expect(reducer(back, action).rounds[1]?.reply).toBeNull();
   });
+  it("keeps each round's voice with its own reply", () => {
+    let s = reducer(atReveal(), { type: "REQUEST", op: "round", requestId: "3", roundNumber: 2 });
+    s = reducer(s, { type: "ROUND_READY", requestId: "3", result: curatedRound({ roleId: "finance", roundNumber: 2 }) });
+    s = reducer(s, { type: "SET_TONE", toneId: "warm_conversational" });
+    expect([s.rounds[1]?.toneId, s.rounds[2]?.toneId]).toEqual(["direct_professional", "warm_conversational"]);
+    expect(replyIsCurrent(reducer(s, { type: "GO_TO", position: 2 }))).toBe(true);
+    // Changing the first decision closes off the second round until there's a reply again.
+    const changed = reducer(reducer(s, { type: "GO_TO", position: 2 }), { type: "SET_DECISION", decisionId: "a" });
+    expect(reachable(changed, 5)).toBe(2);
+  });
   it("never shows a screen whose data is missing", () => {
     expect(reachable(createInitialState(EXERCISE), 4)).toBe(0);
     expect(reachable(atReveal(), 8)).toBe(4);

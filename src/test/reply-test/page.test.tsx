@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 import { createAnalytics } from "@/features/reply-test/analytics";
 import { ReplyTest } from "@/features/reply-test/ReplyTest";
-import { segmentBaseline, orderAudit } from "@/features/reply-test/components/AuditCallouts";
+import { HighlightedDraft, segmentBaseline, orderAudit } from "@/features/reply-test/components/AuditCallouts";
+import { LoadBoundary } from "@/features/reply-test/LoadBoundary";
 import type { ReplyTestService } from "@/features/reply-test/service";
 import { ServiceError, curatedRound, curatedService } from "@/features/reply-test/service";
 import { ROLE_IDS } from "@/features/reply-test/core";
@@ -68,7 +69,7 @@ describe("the exercise", () => {
     mount();
     await begin();
     click(/Make it better/);
-    expect((screen.getByRole("button", { name: /Show my improved reply/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Choose an option to continue" }) as HTMLButtonElement).disabled).toBe(true);
     const replies = new Set<string>();
     for (const option of [0, 1, 2]) {
       fireEvent.click(screen.getAllByRole("radio").filter((r) => (r as HTMLInputElement).name === "decision")[option]);
@@ -156,6 +157,16 @@ describe("failures", () => {
   });
 });
 
+describe("a failed download", () => {
+  it("offers a reload instead of a blank page", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const Broken = () => { throw new TypeError("Failed to fetch dynamically imported module"); };
+    render(<LoadBoundary><Broken /></LoadBoundary>);
+    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+});
+
 describe("audit highlights", () => {
   it.each(ROLE_IDS)("%s: every quote is highlighted and the draft is unchanged", (roleId) => {
     for (const roundNumber of [1, 2] as const) {
@@ -164,6 +175,9 @@ describe("audit highlights", () => {
       const segments = segmentBaseline(round.baseline, items);
       expect(segments.map((s) => s.text).join("")).toBe(round.baseline);
       expect(segments.filter((s) => s.item)).toHaveLength(items.filter((i) => i.quote).length);
+      const view = render(<HighlightedDraft baseline={round.baseline} items={items} />);
+      expect(view.container.textContent).not.toContain("**");
+      view.unmount();
     }
     expect(ROLE_LABELS[roleId]).toBeTruthy();
   });

@@ -73,7 +73,7 @@ The build also writes `dist/reply-test/index.html`, so link previews show this p
 
 Existing files changed: `src/App.tsx` (one lazy route), `vite.config.ts` (one build plugin), `supabase/config.toml` (one function entry), `CLAUDE.md` (one section). New at the root: `.env.example`.
 
-**Versions:** round prompt `round-v1`, reply prompt `reply-v1`, schema version 1, every scenario template version 1.
+**Versions:** round prompt `round-v2`, reply prompt `reply-v2`, schema version 1, every scenario template version 1.
 
 **Coverage:** 14 scenarios (seven roles, two rounds) and 126 hand-written replies (three decisions, three tones each). Every one goes through the same validators as model output.
 

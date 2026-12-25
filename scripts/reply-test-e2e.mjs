@@ -145,6 +145,118 @@ section('refresh and history', async () => {
   await context.close();
 });
 
+section('double tap', async () => {
+  // Two taps in the same spot must never skip a screen.
+  const { context, page } = await open();
+  const twice = async (name) => {
+    const box = await button(page, name).boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(150);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(500);
+  };
+  const step = () => page.getByText(/Step \d of 4/).innerText();
+  await page.goto(`${BASE}/reply-test`);
+  const seen = [];
+  await twice('Try the Reply Test');
+  seen.push(await step());
+  await button(page, 'Make it better').click();
+  await page.waitForTimeout(500);
+  await page.locator('input[name="decision"]').first().check();
+  await twice('Show my improved reply');
+  seen.push(await step());
+  await twice('Get my writing playbook');
+  seen.push(await step());
+  check('a double tap never skips a screen', ['Step 1', 'Step 3', 'Step 4'].every((s, i) => seen[i].startsWith(s)), seen.join(' | '));
+  await context.close();
+});
+
+section('history after start over', async () => {
+  const { context, page } = await open();
+  await page.goto(`${BASE}/survey`);
+  await start(page, 'Finance');
+  await round(page, { label: 'restart' });
+  await button(page, 'Get my writing playbook').click();
+  await button(page, 'Start over').click();
+  await page.waitForTimeout(300);
+  const landed = (await heading(page)).startsWith('Can AI make you better');
+  await page.goBack();
+  check('after Start over, one Back press leaves the page', landed && page.url().endsWith('/survey'), page.url());
+
+  // Changing the first decision after finishing both rounds.
+  await start(page);
+  await round(page, { label: 'both-1' });
+  await button(page, 'Get my writing playbook').click();
+  await button(page, 'Try it on another situation').click();
+  await round(page, { label: 'both-2' });
+  for (let i = 0; i < 5; i++) await button(page, 'Back').click();
+  await page.locator('input[name="decision"]').nth(1).check();
+  await page.goForward();
+  await page.waitForTimeout(200);
+  check('Forward stays put when the next step needs a new reply', /Step 2 of 4/.test(await page.getByText(/Step \d of 4/).innerText()) && !(await page.getByText('Second situation').count()));
+  await button(page, 'Show my improved reply').click();
+  await page.getByTestId('improved-reply').waitFor();
+  await context.close();
+});
+
+section('enlarged text, landscape and high contrast', async () => {
+  const big = await open({ width: 390, height: 844 });
+  await big.page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
+  await start(big.page);
+  let fine = await layout(big.page, '200% scenario');
+  await button(big.page, 'Make it better').click();
+  await big.page.locator('input[name="decision"]').first().check();
+  fine = (await layout(big.page, '200% decision')) && fine;
+  await button(big.page, 'Show my improved reply').click();
+  await big.page.getByTestId('improved-reply').waitFor();
+  fine = (await layout(big.page, '200% reveal')) && fine;
+  check('text at 200% fits a 390px phone', fine);
+  await big.context.close();
+
+  const wide = await open({ width: 667, height: 375 });
+  await start(wide.page);
+  await button(wide.page, 'Make it better').click();
+  const option = await wide.page.locator('input[name="decision"]').first().boundingBox();
+  check('landscape phone: the first option is on screen', option.y + 40 < 375, `y=${option.y}`);
+  await wide.context.close();
+
+  const contrast = await open({ forcedColors: 'active' });
+  await contrast.page.goto(`${BASE}/reply-test`);
+  const dot = contrast.page.locator('label:has(input:checked) span span').first();
+  const [fill, back] = await dot.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+  check('high contrast mode shows which option is selected', fill !== back && fill !== 'rgba(0, 0, 0, 0)', `${fill} on ${back}`);
+  if (SHOTS) await shot(contrast.page, 'forced-colors');
+  await contrast.context.close();
+});
+
+section('focus stays clear of the bar', async () => {
+  const { context, page } = await open({ width: 320, height: 568 });
+  await start(page);
+  await round(page, { label: 'focus' });
+  const hidden = [];
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    const issue = await page.evaluate(() => {
+      const el = document.activeElement;
+      const bar = [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).position === 'sticky');
+      if (!bar || bar.contains(el) || el === document.body) return '';
+      return el.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1 ? el.textContent.trim().slice(0, 30) : '';
+    });
+    if (issue) hidden.push(issue);
+  }
+  check('keyboard focus is never behind the action bar', hidden.length === 0, hidden.join(' | '));
+  await context.close();
+});
+
+section('failed page download', async () => {
+  const { context, page } = await open();
+  await page.route(/ReplyTest-.*\.js/, (route) => route.abort());
+  await page.goto(`${BASE}/reply-test`);
+  check('a failed download offers a reload, not a blank page', await page.getByRole('button', { name: 'Reload' }).waitFor().then(() => true, () => false));
+  await context.close();
+});
+
 section('export', async () => {
   const { context, page } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
   await start(page);

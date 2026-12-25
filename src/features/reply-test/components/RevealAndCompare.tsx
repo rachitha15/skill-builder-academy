@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import type { RoundContent } from '../core';
 import { getFixture, isSubstanceTag, tagLabel } from '../core';
 import type { ReplyResult } from '../state-machine';
+import { DraftText } from './DraftText';
 import { Facts } from './Facts';
 import { CopyButton, Disclosure, Panel, ScreenHeading, focusRing } from './ui';
 
@@ -23,7 +24,7 @@ export function RevealAndCompare({ round, reply, isTransfer }: { round: RoundCon
                 type="button"
                 aria-pressed={view === id}
                 onClick={() => setView(id)}
-                className={cn('min-h-11 rounded px-2 text-sm font-semibold transition-colors', view === id ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground', focusRing)}
+                className={cn('min-h-11 rounded px-2 text-sm font-semibold transition-colors', view === id ? 'bg-background text-foreground forced-colors:underline' : 'text-muted-foreground hover:text-foreground', focusRing)}
               >
                 {label}
               </button>
@@ -37,7 +38,7 @@ export function RevealAndCompare({ round, reply, isTransfer }: { round: RoundCon
           ) : (
             <>
               <p className="mb-3 text-sm text-muted-foreground">Illustrative AI-style draft (contains intentional weaknesses)</p>
-              <div className="whitespace-pre-wrap break-words leading-relaxed text-foreground/80">{round.baseline}</div>
+              <div className="whitespace-pre-wrap break-words leading-relaxed text-foreground/80"><DraftText text={round.baseline} /></div>
             </>
           )}
         </Panel>
@@ -109,7 +110,7 @@ function JudgmentCheck({ round }: { round: RoundContent }) {
             type="button"
             aria-pressed={answer === i}
             onClick={() => setAnswer(i)}
-            className={cn('min-h-11 w-full rounded-md border px-4 py-2.5 text-left font-medium transition-colors', answer === i ? 'border-primary bg-primary/10' : 'border-foreground/20 hover:border-foreground/40', focusRing)}
+            className={cn('min-h-11 w-full rounded-md border px-4 py-2.5 text-left font-medium transition-colors', answer === i ? 'border-primary bg-primary/10 forced-colors:border-[Highlight]' : 'border-foreground/20 hover:border-foreground/40', focusRing)}
           >
             {label}
           </button>

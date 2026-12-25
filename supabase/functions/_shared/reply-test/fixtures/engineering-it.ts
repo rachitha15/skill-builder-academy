@@ -55,7 +55,7 @@ We'll deploy tomorrow morning, pending a quick formality.
 
 This isn't merely a release. It's a pivotal leap forward for the entire organisation, and I couldn't be prouder of what we've achieved!`,
       audit: [
-        { tag: "contradiction", quote: "Absolutely, we are good to go!", explanation: "Sign-off is outstanding, so the answer is no. Other teams may act on this “yes”.", factIds: ["f2", "f3"] },
+        { tag: "contradiction", quote: "Absolutely, we are good to go!", explanation: "It says “good to go”, then “pending a quick formality”. Sign-off is outstanding, so the real answer is no.", factIds: ["f2", "f3"] },
         { tag: "overpromise", quote: "We'll deploy tomorrow morning, pending a quick formality.", explanation: "Nobody is authorised to deploy, and sign-off has no date. It isn't a formality.", factIds: ["f2", "f3"] },
         { tag: "unsupported_claim", quote: "the results were stellar — truly stellar — across the board", explanation: "The facts say the release is tested. They don't say this.", factIds: ["f1"] },
         { tag: "em_dash_overuse", quote: "— edge cases, regressions, everything —", explanation: "Dash after dash makes a simple status hard to follow.", factIds: [] },
@@ -66,7 +66,7 @@ This isn't merely a release. It's a pivotal leap forward for the entire organisa
       commitmentEdit: { before: "We'll deploy tomorrow morning, pending a quick formality.", tag: "overpromise", why: "Deployment depends on someone else's sign-off. Your update at 10 depends only on you." },
       removals: [
         { before: "Absolutely, we are good to go!", tag: "contradiction", why: "The reply now opens with the real status, so nobody plans around a wrong “yes”." },
-        { before: "It's a pivotal leap forward for the entire organisation", tag: "antithesis", why: "Your manager can forward the new version to other teams as it is." },
+        { before: "It's a pivotal leap forward for the entire organisation", tag: "antithesis", why: "Your manager needs a status they can pass on. The first two sentences now give them one." },
       ],
       branches: {
         a: {
@@ -121,7 +121,7 @@ This isn't merely a release. It's a pivotal leap forward for the entire organisa
     incoming: "People are asking us about the new login page that goes live on Monday. What should we tell them?",
     recipientNeed: "Answers support can give without checking with you each time.",
     facts: [
-      { id: "f1", kind: "known", text: "The steps to reset a password change with the new page." },
+      { id: "f1", kind: "known", text: "The password reset steps change with the new page." },
       { id: "f2", kind: "unknown", text: "Some older phones show a blank page. The cause isn't known." },
       { id: "f3", kind: "permitted_action", text: "You can send support a one-page guide today." },
       { id: "f4", kind: "permitted_action", text: "Your team can take the older-phone cases directly." },
@@ -167,7 +167,7 @@ The new login page isn't just a redesign, it's a reimagined experience. You can 
 Together, we're building a brighter future for our users, one login at a time!`,
       audit: [
         { tag: "unsupported_claim", quote: "it works perfectly on every device", explanation: "Some older phones show a blank page. Support would be telling people something that's wrong.", factIds: ["f2"] },
-        { tag: "contradiction", quote: "with no action needed on their part", explanation: "The password reset steps are changing, so people do need to know something.", factIds: ["f1"] },
+        { tag: "unsupported_claim", quote: "with no action needed on their part", explanation: "The password reset steps are changing, so people do need to know something.", factIds: ["f1"] },
         { tag: "missing_recipient_need", quote: null, explanation: "Support asked what to tell people. There's nothing here they could use as an answer.", factIds: ["f1", "f3"] },
         { tag: "forced_structure", quote: "- **Seamless:** Users will love it.", explanation: "A list would help support here, but these bullets are slogans.", factIds: [] },
         { tag: "glazing", quote: "I love how customer-focused you always are.", explanation: "Support has a queue of questions. The praise doesn't answer any.", factIds: [] },
@@ -182,9 +182,9 @@ Together, we're building a brighter future for our users, one login at a time!`,
       branches: {
         a: {
           replies: {
-            direct_professional: "You can tell them this. [[The steps to reset a password change on Monday.|<<Some older phones show a blank page, and we don't know why yet.>>|{{I can send you a one-page guide today with the new steps and that known issue.}}]] I'll also join your Monday morning check-in to answer questions.",
-            warm_conversational: "Good timing, here's what to tell people. [[The steps to reset a password change on Monday.|<<Some older phones show a blank page, and we haven't found out why yet.>>|{{I can send you a one-page guide today that covers both, so nobody has to improvise.}}]] I'll come to your Monday morning check-in too, in case anything else comes up.",
-            formal_precise: "Please share the following. [[The steps to reset a password will change on Monday.|<<Some older phones display a blank page; the cause is not yet known.>>|{{I can send you a one-page guide today covering the new steps and this known issue.}}]] I will also join your check-in on Monday morning to answer questions.",
+            direct_professional: "You can tell them this. [[The password reset steps will change on Monday.|<<Some older phones show a blank page, and we don't know why yet.>>]] {{I can send you a one-page guide today with the new steps and that known issue.}} I'll also join your Monday morning check-in to answer questions.",
+            warm_conversational: "Good timing, here's what to tell people. [[The password reset steps will change on Monday.|<<Some older phones show a blank page, and we haven't found out why yet.>>]] {{I can send you a one-page guide today that covers both, so nobody has to improvise.}} I'll come to your Monday morning check-in too, in case anything else comes up.",
+            formal_precise: "Please share the following. [[The password reset steps will change on Monday.|<<Some older phones display a blank page; the cause is not yet known.>>]] {{I can send you a one-page guide today covering the new steps and this known issue.}} I will also join your check-in on Monday morning to answer questions.",
           },
           aiContribution: "Listing the blank page as a known issue lets support answer it calmly instead of discovering it on Monday.",
           humanDecision: "You chose to keep all questions with support and back them up with a guide.",
@@ -194,9 +194,9 @@ Together, we're building a brighter future for our users, one login at a time!`,
         },
         b: {
           replies: {
-            direct_professional: "You can tell them this. [[The steps to reset a password change on Monday.|<<Some older phones show a blank page, and we don't know why yet.>>|{{I can send you a one-page guide today for the general questions.}}]] Please pass any older-phone cases to my team, so you don't have to troubleshoot them.",
-            warm_conversational: "Good timing, here's what to tell people. [[The steps to reset a password change on Monday.|<<Some older phones show a blank page, and we haven't found out why yet.>>|{{I can send you a one-page guide today for everything general.}}]] Send anyone with an older phone to us. You shouldn't have to deal with something we haven't solved.",
-            formal_precise: "Please share the following. [[The steps to reset a password will change on Monday.|<<Some older phones display a blank page; the cause is not yet known.>>|{{I can send you a one-page guide today for general questions.}}]] Please refer all older-phone cases to my team while we investigate.",
+            direct_professional: "You can tell them this. [[The password reset steps will change on Monday.|<<Some older phones show a blank page, and we don't know why yet.>>]] {{I can send you a one-page guide today for the general questions.}} Please pass any older-phone cases to my team, so you don't have to troubleshoot them.",
+            warm_conversational: "Good timing, here's what to tell people. [[The password reset steps will change on Monday.|<<Some older phones show a blank page, and we haven't found out why yet.>>]] {{I can send you a one-page guide today for everything general.}} Send anyone with an older phone to us. You shouldn't have to deal with something we haven't solved.",
+            formal_precise: "Please share the following. [[The password reset steps will change on Monday.|<<Some older phones display a blank page; the cause is not yet known.>>]] {{I can send you a one-page guide today for general questions.}} Please refer all older-phone cases to my team while we investigate.",
           },
           aiContribution: "Splitting the cases keeps the unsolved problem with the team that can investigate it.",
           humanDecision: "You chose to have your own team take the older-phone cases.",
@@ -207,9 +207,9 @@ Together, we're building a brighter future for our users, one login at a time!`,
         },
         unsure: {
           replies: {
-            direct_professional: "You can tell them this. [[The steps to reset a password change on Monday.|<<Some older phones show a blank page, and we don't know why yet.>>|I can send you a one-page guide today.]] {{Do you want to keep the older-phone cases, or pass them to my team?}} We can take them.",
-            warm_conversational: "Good timing, here's what to tell people. [[The steps to reset a password change on Monday.|<<Some older phones show a blank page, and we haven't found out why yet.>>|I can send you a one-page guide today that covers both.]] {{Would you rather keep the older-phone cases, or send them to us?}} We're happy to take them.",
-            formal_precise: "Please share the following. [[The steps to reset a password will change on Monday.|<<Some older phones display a blank page; the cause is not yet known.>>|I can send you a one-page guide today.]] {{Would you prefer to handle the older-phone cases, or refer them to my team?}} We are able to take them.",
+            direct_professional: "You can tell them this. [[The password reset steps will change on Monday.|<<Some older phones show a blank page, and we don't know why yet.>>]] I can send you a one-page guide today. {{Do you want to keep the older-phone cases, or pass them to my team?}} We can take them.",
+            warm_conversational: "Good timing, here's what to tell people. [[The password reset steps will change on Monday.|<<Some older phones show a blank page, and we haven't found out why yet.>>]] I can send you a one-page guide today that covers both. {{Would you rather keep the older-phone cases, or send them to us?}} We're happy to take them.",
+            formal_precise: "Please share the following. [[The password reset steps will change on Monday.|<<Some older phones display a blank page; the cause is not yet known.>>]] I can send you a one-page guide today. {{Would you prefer to handle the older-phone cases, or refer them to my team?}} We are able to take them.",
           },
           aiContribution: "Support gets the guide now, and the one open question goes to the person who knows the queue.",
           humanDecision: "You weren't sure how much support could carry, so the reply asks and offers to take the cases.",

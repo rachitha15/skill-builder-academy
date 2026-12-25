@@ -16,6 +16,7 @@ import LennyLessonView from "./pages/LennyLessonView";
 import LennyCourseComplete from "./pages/LennyCourseComplete";
 import Survey from "./pages/Survey";
 import NotFound from "./pages/NotFound";
+import { LoadBoundary } from "./features/reply-test/LoadBoundary";
 
 // Loaded on demand so the Reply Test adds nothing to the other pages.
 const ReplyTest = lazy(() => import("./pages/ReplyTest"));
@@ -65,9 +66,11 @@ const App = () => (
               <Route
                 path="/reply-test"
                 element={
-                  <Suspense fallback={<div className="min-h-screen bg-background" />}>
-                    <ReplyTest />
-                  </Suspense>
+                  <LoadBoundary>
+                    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <ReplyTest />
+                    </Suspense>
+                  </LoadBoundary>
                 }
               />
               <Route path="*" element={<NotFound />} />

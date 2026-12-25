@@ -11,7 +11,7 @@ export function DecisionAndTone({ round, decisionId, toneId, preferProse, disabl
   return (
     <>
       <ScreenHeading eyebrow="Your call">{round.decisionQuestion}</ScreenHeading>
-      <p className="-mt-3 mb-5 text-muted-foreground">AI can write either version. Only you can choose. No option is always right.</p>
+      <p className="-mt-3 mb-5 text-muted-foreground">AI can write any of these. Only you can choose, and “I’m not sure” is a fine answer.</p>
       <div className="space-y-8">
         <fieldset disabled={disabled}>
           <legend className="sr-only">{round.decisionQuestion}</legend>

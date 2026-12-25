@@ -9,6 +9,9 @@ import { createAnthropicAdapter } from "../_shared/reply-test/model-adapter.ts";
 
 const config = readConfig((name) => Deno.env.get(name));
 const { live } = config;
+if (!live && Deno.env.get("REPLY_TEST_MODE") === "live") {
+  console.warn(JSON.stringify({ service: "reply-test", op: "startup", outcome: "live_blocked", settings: config.liveBlockedBy }));
+}
 
 Deno.serve(
   createHandler({

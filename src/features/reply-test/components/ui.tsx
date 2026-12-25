@@ -7,7 +7,7 @@ import type { Mode } from '../core';
 
 export const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 export const primaryButton = cn(
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 text-center text-base font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60',
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-transparent bg-primary px-5 py-3 text-center text-base font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60',
   focusRing,
 );
 export const secondaryButton = cn(
@@ -50,15 +50,15 @@ export function ChoiceCard({ name, value, checked, onChange, label, detail, comp
   return (
     <label
       className={cn(
-        'relative flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-card transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
+        'relative flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-card transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
         compact ? 'px-3 py-2.5' : 'p-4',
-        checked ? 'border-primary bg-primary/10' : 'border-foreground/20 hover:border-foreground/40',
+        checked ? 'border-primary bg-primary/10 forced-colors:border-[Highlight]' : 'border-foreground/20 hover:border-foreground/40',
         disabled && 'cursor-not-allowed opacity-60',
       )}
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} disabled={disabled} className="absolute inset-0 m-0 h-full w-full cursor-[inherit] scroll-mb-32 opacity-0" />
       <span aria-hidden className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', checked ? 'border-primary' : 'border-muted-foreground')}>
-        {checked && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+        {checked && <span className="h-2.5 w-2.5 rounded-full bg-primary forced-color-adjust-none forced-colors:bg-[Highlight]" />}
       </span>
       <span className="min-w-0">
         <span className="block font-semibold leading-snug text-foreground">{label}</span>

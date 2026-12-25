@@ -57,14 +57,14 @@ This campaign weaves a rich tapestry of storytelling, strategy, and style. It do
 I can't wait to watch this pivotal campaign soar to new heights. Let's make some magic!`,
       audit: [
         { tag: "unsupported_claim", quote: "- **Budget:** On track and fully aligned.", explanation: "Two budget values are still waiting for confirmation. Your manager could approve spend that isn't settled.", factIds: ["f2"] },
-        { tag: "contradiction", quote: "the campaign is ready to go", explanation: "The creative is ready. The campaign isn't, because part of the budget is open.", factIds: ["f1", "f2"] },
+        { tag: "unsupported_claim", quote: "the campaign is ready to go", explanation: "The creative is ready. The campaign isn't, because part of the budget is open.", factIds: ["f1", "f2"] },
         { tag: "overpromise", quote: "Set to exceed every expectation.", explanation: "Nothing has launched, so there's no result to point to.", factIds: ["f1"] },
         { tag: "antithesis", quote: "It doesn't simply sell a product; it sparks a movement.", explanation: "Your manager needs a sign-off decision. This is a tagline.", factIds: [] },
         { tag: "inflated_vocabulary", quote: "weaves a rich tapestry of storytelling, strategy, and style", explanation: "It describes nothing your manager could review.", factIds: [] },
         { tag: "grand_conclusion", quote: "soar to new heights. Let's make some magic!", explanation: "The message ends without saying what to approve.", factIds: [] },
       ],
       aiInsight: "Sign-off doesn't have to be all or nothing. Your manager could review the creative today while the two budget values are confirmed separately.",
-      commitmentEdit: { before: "the campaign is ready to go", tag: "contradiction", why: "Only the creative is ready. The reply says when you'll report on the rest." },
+      commitmentEdit: { before: "the campaign is ready to go", tag: "unsupported_claim", why: "Only the creative is ready. The reply says when you'll report on the rest." },
       removals: [
         { before: "It doesn't simply sell a product; it sparks a movement.", tag: "antithesis", why: "An approval request should say what needs approving." },
         { before: "weaves a rich tapestry of storytelling, strategy, and style", tag: "inflated_vocabulary", why: "“The creative draft is finished” is shorter and checkable." },
@@ -140,9 +140,9 @@ I can't wait to watch this pivotal campaign soar to new heights. Let's make some
       b: {
         label: "A tested answer",
         tradeoff: "They get certainty, but the team conversation waits for a call.",
-        strategy: "Say a direct connection hasn't been tested. Offer a 30-minute test call this week with a product specialist before they go to their team.",
-        allowedFactIds: ["f2", "f4"],
-        must: ["test", "30[- ]minute|30 minutes", "this week", PENDING],
+        strategy: "Say the calendar export works but a direct connection hasn't been tested. Offer a 30-minute test call this week with a product specialist before they go to their team.",
+        allowedFactIds: ["f1", "f2", "f4"],
+        must: ["test", "export", "30[- ]minute|30 minutes", "this week", PENDING],
         mustNot: ["\\bguide\\b"],
       },
       unsure: {
@@ -180,7 +180,7 @@ I look forward to embarking on this exciting journey together!`,
       branches: {
         a: {
           replies: {
-            direct_professional: "Partly. The product exports a standard calendar file, which many teams can import. <<We haven't tested a direct connection to your booking system, so I can't confirm that.>> {{I can send you the export guide today so your team can see what works now.}}",
+            direct_professional: "Partly. The product exports a standard calendar file. Could you check whether your system can import one? <<We haven't tested a direct connection to your booking system, so I can't confirm that.>> {{I can send you the export guide today so your team can see what works now.}}",
             warm_conversational: "Thanks for coming to the demo. The short answer is partly: you can export a standard calendar file today. <<We haven't tested a direct connection to your booking system, so I don't want to promise that.>> {{I can send you the export guide today so your team can see exactly what's possible.}}",
             formal_precise: "Thank you for attending the demo. The product supports export of a standard calendar file. <<A direct connection to your booking system has not been tested, so I cannot confirm it.>> {{I can send the export guide today so that your team can assess what is currently available.}}",
           },
@@ -193,9 +193,9 @@ I look forward to embarking on this exciting journey together!`,
         },
         b: {
           replies: {
-            direct_professional: "I can't confirm that yet. <<We haven't tested a direct connection to your booking system.>> {{I can set up a 30-minute test call with a product specialist this week, before you take it to your team.}} Would that work for you?",
-            warm_conversational: "Thanks for coming to the demo, and for checking this first. <<We haven't tested a direct connection to your booking system, so I can't promise it yet.>> {{How about a 30-minute test call with one of our product specialists this week?}} Then you can go to your team with a real answer.",
-            formal_precise: "Thank you for attending the demo. <<A direct connection to your booking system has not been tested, so I am unable to confirm compatibility at this stage.>> {{I can arrange a 30-minute test call with a product specialist this week, before you present to your team.}} Please let me know if this would suit you.",
+            direct_professional: "I can't confirm that yet. A standard calendar export works today, but <<we haven't tested a direct connection to your booking system.>> {{I can set up a 30-minute test call with a product specialist this week, before you take it to your team.}} Would that work for you?",
+            warm_conversational: "Thanks for coming to the demo, and for checking this first. You can export a standard calendar file today, but <<we haven't tested a direct connection to your booking system, so I can't promise that yet.>> {{How about a 30-minute test call with one of our product specialists this week?}} Then you can go to your team with a real answer.",
+            formal_precise: "Thank you for attending the demo. The product can export a standard calendar file. <<A direct connection to your booking system has not been tested, so I am unable to confirm it at this stage.>> {{I can arrange a 30-minute test call with a product specialist this week, before you present to your team.}} Please let me know if this would suit you.",
           },
           aiContribution: "A short test turns “I think so” into an answer the client can use.",
           humanDecision: "You chose to test the connection before the client goes to their team.",

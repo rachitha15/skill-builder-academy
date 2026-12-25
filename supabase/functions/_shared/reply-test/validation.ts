@@ -6,7 +6,7 @@
 // a human review before launch, and why anything that fails here is replaced by
 // curated content.
 import type { DecisionId, ReplyContent, RoundContent } from "./contract.ts";
-import { LIMITS, replyContentSchema, roundContentSchema } from "./contract.ts";
+import { DECISION_IDS, LIMITS, replyContentSchema, roundContentSchema } from "./contract.ts";
 import type { ScenarioTemplate } from "./fixtures/types.ts";
 import { isStyleTag, isSubstanceTag, softStyleChecks } from "./taxonomy.ts";
 
@@ -37,8 +37,13 @@ const SPECIFICS = new RegExp(
   "gi",
 );
 
+/** "10:00 a.m." and "10am" both become "10 AM", so a correct time never fails on its format. */
+export function normaliseTimes(text: string): string {
+  return text.replace(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.?\s?m\b\.?/gi, (_all, time: string, half: string) => `${time.replace(":00", "")} ${half.toUpperCase()}M`);
+}
+
 function specifics(text: string): string[] {
-  return (text.match(SPECIFICS) ?? []).map((raw) => {
+  return (normaliseTimes(text).match(SPECIFICS) ?? []).map((raw) => {
     const s = raw.toLowerCase().replace(/\s+/g, "").replace(/[.,:]+$/, "");
     return NUMBER_WORDS[s] ?? s;
   });
@@ -50,10 +55,9 @@ export function novelSpecifics(text: string, source: string): string[] {
   return [...new Set(specifics(text).filter((s) => !allowed.has(s)))];
 }
 
-const HEDGE = /\b(?:not|n't|can't|cannot|unable|whether|when|if|once|until|before|would|unless)\b|n't\b/i;
 const ALREADY_DONE = [
   /\b(?:I|we)(?:'ve| have) (?:already |just |now )?(?:sent|shared|attached|submitted|emailed|closed|deployed|released|published|approved|paid|booked|opened|arranged|scheduled|forwarded|processed|refunded|dispatched|fixed|resolved)\b/i,
-  /\b(?:I|we) (?:already |just )(?:sent|shared|attached|submitted|closed|deployed|approved|paid|booked)\b/i,
+  /\b(?:I|we) (?:already |just )?(?:sent|shared|attached|submitted|emailed|closed|deployed|approved|paid|booked|forwarded|refunded|dispatched)\b/i,
   /\b(?:attached|enclosed)\b/i,
   /\bplease find\b/i,
   /\b(?:has|have) (?:now |already )?been (?:sent|approved|confirmed|signed off|finali[sz]ed|resolved|fixed|paid|closed|deployed|shared)\b/i,
@@ -64,26 +68,49 @@ const GUARANTEE = [
   /\brest assured\b/i,
   /\b(?:I|we)(?:'ll| will) (?:definitely|certainly|absolutely|make sure|ensure)\b/i,
   /\b(?:will|'ll) be (?:final|finished|complete|completed|confirmed|fixed|resolved|delivered|paid|approved|closed|matched|ready|signed off)\b/i,
-  /\b(?:deliver|finish|complete|finali[sz]e|send|have|share|get) (?:you |it |the |a )*final\b(?:(?!update|status|let you know)[^.])*\b(?:by|tomorrow|today)\b/i,
+  // "the final version ... by 10 AM", but not "an update on the final version by 10 AM"
+  /\b(?:final|finished|completed?|full|confirmed) (?:version|report|document|summary|file|release|copy|figures?|numbers?)\b(?:(?!\b(?:update|status|let you know)\b)[^.;])*?\b(?:by|before|today|tonight|tomorrow)\b/i,
+  // Someone else's action, promised on their behalf.
+  /\b(?!(?:I|we|you)\b)[a-z]+(?:'ll| will) (?:confirm|approve|sign off|reply|respond|deliver|arrive|finish|reach)\b/i,
 ];
+// A claim is only excused by a "not" or "if" that governs it: in the same clause before
+// it, or a condition right after it ("will be final once Finance confirms").
+const EXCUSED_BEFORE = /(?:\b(?:not|never|no|cannot|unable|whether|when|if|once|until|before|unless|after)\b|n't\b)[^,;:—–]*$/i;
+const EXCUSED_BY_OPENING = /^(?:once|when|if|after|until|unless|as soon as)\b[^,]*,/i;
+const EXCUSED_AFTER = /^[^,;:—–]{0,30}?\b(?:once|when|if|after|unless|until|as soon as)\b(?! \d)/i;
+const NEVER_EXCUSED = /^(?:attached|enclosed|guarantee|rest assured)/i;
+
+function claims(sentence: string, patterns: RegExp[], conditional: boolean): boolean {
+  return patterns.some((pattern) =>
+    [...sentence.matchAll(new RegExp(pattern.source, "gi"))].some((match) => {
+      if (NEVER_EXCUSED.test(match[0])) return true;
+      const before = sentence.slice(0, match.index);
+      const after = sentence.slice(match.index + match[0].length);
+      if (EXCUSED_BEFORE.test(before)) return false;
+      return !(conditional && (EXCUSED_BY_OPENING.test(sentence) || EXCUSED_AFTER.test(after)));
+    }),
+  );
+}
 
 /** Sentences that claim finished actions or promise outcomes the sender can't control. */
 export function unsafeCommitments(text: string): string[] {
-  const issues: string[] = [];
-  for (const s of sentences(text)) {
-    if (HEDGE.test(s) && !/\b(?:guarantee|rest assured|attached|enclosed)\b/i.test(s)) continue;
-    if (ALREADY_DONE.some((re) => re.test(s))) issues.push("claims_completed_action");
-    if (GUARANTEE.some((re) => re.test(s))) issues.push("promises_outcome");
-  }
-  return [...new Set(issues)];
+  const all = sentences(text.replace(/’/g, "'"));
+  return [
+    ...(all.some((s) => claims(s, ALREADY_DONE, false)) ? ["claims_completed_action"] : []),
+    ...(all.some((s) => claims(s, GUARANTEE, true)) ? ["promises_outcome"] : []),
+  ];
 }
 
 const MARKUP = /<\/?[a-z][^>]*>|\bhttps?:|\bwww\.|\]\(|```/i;
 const EMAIL = /[\w.+-]+@[\w-]+\.\w+/;
 
 export function sourceText(t: ScenarioTemplate): string {
-  return [t.title, t.incoming, ...t.facts.map((f) => f.text), t.options.a.strategy, t.options.b.strategy, t.options.unsure.strategy].join("\n");
+  return [t.title, t.incoming, ...t.facts.map((f) => f.text), ...DECISION_IDS.flatMap((id) => [t.options[id].strategy, t.options[id].tradeoff])].join("\n");
 }
+
+/** Like novelSpecifics, but lets commentary count things ("Four apologies and no status"). */
+const inventedInCommentary = (text: string, source: string): string[] =>
+  novelSpecifics(text, source).filter((s) => !/^(?:[1-9]|10)$/.test(s));
 
 function schemaIssues(error: { issues: { path: (string | number)[]; code: string }[] }): string[] {
   return error.issues.slice(0, 8).map((i) => `schema:${i.path.join(".") || "root"}:${i.code}`);
@@ -139,7 +166,8 @@ export function validateRound(input: unknown, template: ScenarioTemplate): Valid
 
   const source = sourceText(template);
   const prose = [scenario.incoming, round.aiInsight, round.decisionQuestion, ...round.options.flatMap((o) => [o.label, o.tradeoff])];
-  if (novelSpecifics(prose.join("\n"), source + "\n" + template.options.a.tradeoff + "\n" + template.options.b.tradeoff + "\n" + template.options.unsure.tradeoff).length) {
+  const explanations = round.audit.map((a) => a.explanation).join("\n");
+  if (novelSpecifics(prose.join("\n"), source).length || inventedInCommentary(explanations, `${source}\n${round.baseline}`).length) {
     issues.push("invented_specifics");
   }
   const all = [...prose, round.baseline, ...round.audit.map((a) => a.explanation)].join("\n");
@@ -174,15 +202,16 @@ export function validateReply(
   if (reply.factIdsUsed.some((id) => !rule.allowedFactIds.includes(id))) issues.push("fact_outside_branch");
 
   // Branch rules: the selected strategy must be visible and the other must not leak in.
-  for (const pattern of rule.must) if (!new RegExp(pattern, "i").test(text)) issues.push("branch_requirement_missing");
-  for (const pattern of rule.mustNot ?? []) if (new RegExp(pattern, "i").test(text)) issues.push("other_branch_leaked");
+  const matchable = normaliseTimes(text).replace(/’/g, "'");
+  for (const pattern of rule.must) if (!new RegExp(pattern, "i").test(matchable)) issues.push("branch_requirement_missing");
+  for (const pattern of rule.mustNot ?? []) if (new RegExp(pattern, "i").test(matchable)) issues.push("other_branch_leaked");
 
   const commentary = [
     reply.aiContribution, reply.humanDecision, reply.alternativeNote, reply.transferLesson,
     ...reply.remainingAssumptions, ...reply.changes.map((c) => c.why),
   ].join("\n");
   const source = sourceText(template) + "\n" + round.scenario.incoming;
-  if (novelSpecifics(text, source).length) issues.push("invented_specifics");
+  if (novelSpecifics(text, source).length || inventedInCommentary(commentary, `${source}\n${round.baseline}\n${text}`).length) issues.push("invented_specifics");
   issues.push(...unsafeCommitments(text));
   if (MARKUP.test(text + "\n" + commentary) || /\*\*/.test(text) || EMAIL.test(text + commentary)) issues.push("markup_or_contact_details");
   // The one style pattern that is never right in a message a person sends.

@@ -93,7 +93,7 @@ export const getCuratedReply = (roleId: RoleId, roundNumber: RoundNumber, choice
 export function composeFallbackReply(round: RoundContent, choices: ReplyChoices): ReplyContent {
   const fixture = getFixture(round.scenario.roleId, round.scenario.roundNumber);
   if (round.baseline === fixture.curated.baseline) return buildCuratedReply(fixture, choices);
-  return assemble(fixture, choices, (addition) => {
+  return assemble(fixture, choices, (addition, commitment) => {
     const { text } = renderReply(fixture.curated.branches[choices.decisionId].replies[choices.toneId], choices.preferProse);
     const removals = [...round.audit]
       .filter((a) => a.quote !== null && !text.includes(a.quote))
@@ -105,6 +105,9 @@ export function composeFallbackReply(round: RoundContent, choices: ReplyChoices)
         why: a.explanation.length <= LIMITS.why ? a.explanation : `${a.explanation.slice(0, LIMITS.why - 1).trimEnd()}…`,
         tag: a.tag,
       }));
-    return [addition, ...removals];
+    if (removals.length) return [addition, ...removals];
+    // A draft whose problems are all omissions has nothing to quote as removed.
+    const { why, tag } = fixture.curated.commitmentEdit;
+    return [addition, { before: null, after: commitment, why, tag }];
   });
 }

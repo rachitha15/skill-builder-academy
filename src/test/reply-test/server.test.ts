@@ -145,6 +145,20 @@ describe("live mode", () => {
     expect(reply.json.mode).toBe("curated");
     for (const c of reply.json.reply.changes) if (c.before) expect(round.json.round.baseline).toContain(c.before);
   });
+  it("still sends a valid fallback when the live draft's problems are all omissions", async () => {
+    const live = modelRound();
+    live.audit = live.audit.slice(0, 2).map((a, i) => ({ ...a, quote: null, tag: i ? "missing_next_step" : "missing_recipient_need", factIds: ["f1"] }));
+    const h = harness({ steps: [live, new ModelError("timeout")] });
+    const round = await h.round();
+    expect(round.json.mode).toBe("live");
+    const reply = await h.reply(round.json.roundToken);
+    expect(replyResponseSchema.safeParse(reply.json).success).toBe(true);
+  });
+  it("logs the tokens of answers it had to throw away", async () => {
+    const h = harness({ steps: [new ModelError("truncated", { inputTokens: 2600, outputTokens: 1600 })] });
+    await h.round();
+    expect(h.logs[0]).toMatchObject({ outcome: "model_truncated", inputTokens: 2600, outputTokens: 1600 });
+  });
   it("logs no message text, tokens, ids or addresses", async () => {
     const h = harness({ steps: [modelRound(), modelReply()] });
     const round = await h.round();
@@ -239,6 +253,7 @@ describe("model adapter", () => {
     const error = await run(response).result.catch((e) => e);
     expect(error).toBeInstanceOf(ModelError);
     expect([error.kind, error.message]).toEqual([kind, kind]);
+    expect(error.usage.outputTokens).toBe(["rate_limited", "upstream", "rejected"].includes(kind) ? 0 : 4);
   });
   it("reports an aborted request as a timeout", async () => {
     const controller = new AbortController();

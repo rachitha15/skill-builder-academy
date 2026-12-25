@@ -147,6 +147,10 @@ async function runLive<T>(
     } catch (error) {
       const kind = error instanceof ModelError ? error.kind : "upstream";
       result.outcome = `model_${kind}`;
+      if (error instanceof ModelError) {
+        result.inputTokens += error.usage.inputTokens;
+        result.outputTokens += error.usage.outputTokens;
+      }
       // Only malformed output is worth a second paid attempt.
       if (kind !== "invalid_json") return result;
       result.issues = ["invalid_json"];

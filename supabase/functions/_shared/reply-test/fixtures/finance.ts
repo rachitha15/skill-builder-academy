@@ -57,7 +57,7 @@ In conclusion, this achievement stands as a testament to our unwavering commitme
         { tag: "unsupported_claim", quote: "the reconciliation is effectively closed", explanation: "Two entries are unmatched, so it's open. This could put a wrong line in the month-end status.", factIds: ["f2"] },
         { tag: "overpromise", quote: "Everything will be fully matched by tomorrow morning.", explanation: "You don't know why the entries don't match, so you can't say when they will.", factIds: ["f2", "f4"] },
         { tag: "critical_fact_omitted", quote: "just some minor housekeeping remaining", explanation: "It hides the two unmatched entries, which your manager needs to know about before reporting.", factIds: ["f2"] },
-        { tag: "antithesis", quote: "Month-end isn't merely a deadline; it's a reflection of our financial integrity.", explanation: "Your manager asked a yes-or-no question. The answer is three paragraphs away.", factIds: [] },
+        { tag: "antithesis", quote: "Month-end isn't merely a deadline; it's a reflection of our financial integrity.", explanation: "Your manager asked a yes-or-no question. This makes them read a slogan first.", factIds: [] },
         { tag: "inflated_vocabulary", quote: "I want to underscore the rigour, diligence, and precision that went into this pivotal exercise.", explanation: "Praising your own rigour is awkward when two entries are open.", factIds: [] },
         { tag: "grand_conclusion", quote: "this achievement stands as a testament to our unwavering commitment to accuracy, accountability, and excellence", explanation: "It celebrates something that isn't finished.", factIds: [] },
       ],
@@ -178,9 +178,9 @@ As always, my door is open, my inbox is ready, and my team is here for you!`,
       branches: {
         a: {
           replies: {
-            direct_professional: "I can help, but <<I can't promise payment this week.>> The invoice has no order number, so it can't go into a payment run yet. {{I'll check whether an order was raised and reply by 4 PM today.}} You can tell the supplier we're tracing the order number.",
-            warm_conversational: "Happy to help, and I know it's no fun being chased. The invoice has no order number, so <<I can't promise it'll be paid this week.>> {{Let me check whether an order was raised, and I'll get back to you by 4 PM today.}} For now, you can tell the supplier we're looking for the order number.",
-            formal_precise: "I can assist with this. The invoice does not include an order number and cannot enter a payment run without one, so <<I am unable to confirm payment this week.>> {{I will check whether an order was raised and reply by 4 PM today.}} You may tell the supplier that we are tracing the order number.",
+            direct_professional: "I can help, but <<I can't promise payment this week.>> The invoice has no order number, so it can't go into a payment run yet. {{I'll check whether an order was raised and reply by 4 PM today.}} You can tell the supplier the invoice is missing an order number and we're checking our records today.",
+            warm_conversational: "Happy to help, and I know it's no fun being chased. The invoice has no order number, so <<I can't promise it'll be paid this week.>> {{Let me check whether an order was raised, and I'll get back to you by 4 PM today.}} For now, you can tell the supplier it's missing an order number and we're checking our records today.",
+            formal_precise: "I can assist with this. The invoice does not include an order number and cannot enter a payment run without one, so <<I am unable to confirm payment this week.>> {{I will check whether an order was raised and reply by 4 PM today.}} You may tell the supplier that the order number is missing and that we are checking our records today.",
           },
           aiContribution: "The project lead gets something true to tell the supplier right now.",
           humanDecision: "You chose to check the records yourself before asking them for paperwork.",

@@ -4,8 +4,8 @@ import { AUDIT_TAGS, CHANGE_TAGS, LIMITS, STYLE_TAGS, SUBSTANCE_TAGS } from "./c
 import type { ScenarioTemplate } from "./fixtures/types.ts";
 import { STYLE_PATTERNS, SUBSTANCE_PROBLEMS } from "./taxonomy.ts";
 
-export const ROUND_PROMPT_VERSION = "round-v1";
-export const REPLY_PROMPT_VERSION = "reply-v1";
+export const ROUND_PROMPT_VERSION = "round-v2";
+export const REPLY_PROMPT_VERSION = "reply-v2";
 
 const TAXONOMY = [
   "STYLE TAGS (teaching labels, not a detector; flag only where context makes them undesirable):",
@@ -64,6 +64,7 @@ and a reusable lesson. Never praise the learner gratuitously or claim the writin
 is uniquely identifiable as human/AI. Return JSON only matching the schema.
 
 LIMITS
+- Carry out every part of the selected strategy, with its times written the way the facts write them.
 - improvedReply: usually 30 to 110 words. Plain text, no markdown bold, no links, no placeholders such as [Name].
 - Say what the sender can do ("I can send ..."), never that it has been done or attached.
 - changes[].before must be copied exactly from the baseline; changes[].after exactly from improvedReply; at most ${LIMITS.quote} characters each. why: at most ${LIMITS.why} characters.
@@ -79,8 +80,23 @@ export const TONE_GUIDANCE: Record<ToneId, string> = {
 };
 
 const wrap = (data: unknown) => `<exercise_data>\n${JSON.stringify(data, null, 1)}\n</exercise_data>`;
+/** What to change for the checks whose code alone doesn't say. */
+const REPAIR_HINTS: Record<string, string> = {
+  branch_requirement_missing: "the reply leaves out part of the selected strategy; cover every part, using its key words and its times",
+  other_branch_leaked: "the reply offers something from an option that wasn't selected",
+  invented_specifics: "a time, date, amount or count isn't in the facts",
+  claims_completed_action: "the reply says something was already done; say what the sender can do",
+  promises_outcome: "the reply promises a result the sender doesn't control; promise an update instead",
+  fact_outside_branch: "factIdsUsed has an ID that isn't in allowedFactIds",
+  before_not_in_baseline: "changes[].before must be copied exactly from the baseline",
+  after_not_in_reply: "changes[].after must be copied exactly from improvedReply",
+  claimed_edit_not_made: "changes[].before is still in improvedReply",
+  audit_quote_not_in_baseline: "each quote must be copied exactly from the baseline",
+};
 const repairNote = (issues: string[]) =>
-  issues.length ? `\n\nA previous attempt was rejected by automatic checks: ${issues.join(", ")}. Return a corrected version.` : "";
+  issues.length
+    ? `\n\nA previous attempt was rejected by automatic checks:\n${issues.map((i) => `- ${i}${REPAIR_HINTS[i] ? `: ${REPAIR_HINTS[i]}` : ""}`).join("\n")}\nReturn a corrected version.`
+    : "";
 
 export function roundUserPrompt(t: ScenarioTemplate, issues: string[] = []): string {
   return wrap({

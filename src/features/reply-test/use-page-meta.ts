@@ -19,7 +19,6 @@ export function usePageMeta(): void {
         ['name', 'description', description], ['property', 'og:title', title], ['property', 'og:description', description],
         ['property', 'og:url', url], ['name', 'twitter:title', title], ['name', 'twitter:description', description],
       ] as const) upsert(attr, key).content = content;
-      document.head.querySelector('link[rel="canonical"]')?.setAttribute('href', url);
     };
     apply(meta.replyTest);
     const robots = meta.indexable ? null : upsert('name', 'robots');

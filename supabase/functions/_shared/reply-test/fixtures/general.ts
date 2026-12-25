@@ -135,7 +135,7 @@ Ultimately, this is a testament to our commitment to excellence. Looking forward
         tradeoff: "They can start right away, but they still build the slides alone.",
         strategy: "Offer the old outline today as a starting point. Be clear that you can't build slides before Thursday.",
         allowedFactIds: ["f1", "f2", "f4"],
-        must: ["outline", "today", "can't|cannot|won't|only"],
+        must: ["outline", "today", "can't|cannot|won't|will not|only"],
         mustNot: ["review your slides|review the slides"],
       },
       b: {
@@ -171,7 +171,7 @@ Remember, a great workshop isn't just a set of slides — it's a journey we take
         { tag: "grand_conclusion", quote: "Together, we've got this!", explanation: "A cheer in place of a next step.", factIds: [] },
       ],
       aiInsight: "Your old outline could save them hours and costs you a few minutes. It may help more than an hour of your time, if they're stuck on structure and not on polish.",
-      commitmentEdit: { before: "I'll make sure the slides are completely ready for Thursday.", tag: "overpromise", why: "The offer now fits the one hour you have, so your colleague can plan the rest." },
+      commitmentEdit: { before: "I'll make sure the slides are completely ready for Thursday.", tag: "overpromise", why: "You can't finish the slides for them. The reply now says exactly what you can give." },
       removals: [
         { before: "What a fantastic opportunity to collaborate", tag: "glazing", why: "Someone who is behind needs the offer first." },
         { before: "it's a journey we take the client on.", tag: "antithesis", why: "The line taught a lesson nobody asked for." },
@@ -181,7 +181,7 @@ Remember, a great workshop isn't just a set of slides — it's a journey we take
           replies: {
             direct_professional: "Yes, I can help get you started. {{I ran this workshop before, and I can share my outline today for you to build from.}} <<I can't build slides with you before Thursday, so please treat the outline as my contribution.>>",
             warm_conversational: "Happy to help, and I know the feeling. {{I've run this workshop before and still have my outline, so I can share it today and you won't be starting from a blank page.}} <<I can't build slides with you before Thursday, but I hope it saves you some time.>>",
-            formal_precise: "I can help with a starting point. {{I have an outline from a previous run of this workshop and can share it with you today.}} <<I am not available to build slides before Thursday, so I can only offer the outline.>>",
+            formal_precise: "I can help with a starting point. {{I have an outline from a previous run of this workshop and can share it with you today.}} <<I will not be able to build slides before Thursday, so the outline is what I can offer.>>",
           },
           aiContribution: "Reusing an outline you already have gives real help today at almost no cost to you.",
           humanDecision: "You chose to share existing material and keep your free hour.",

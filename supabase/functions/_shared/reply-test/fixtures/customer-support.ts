@@ -1,5 +1,5 @@
 import type { ScenarioFixture } from "./types.ts";
-import { BY_TEN, PENDING } from "./types.ts";
+import { BY_FIVE, BY_TEN, PENDING } from "./types.ts";
 
 export const customerSupportFixtures: ScenarioFixture[] = [
   {
@@ -30,9 +30,9 @@ export const customerSupportFixtures: ScenarioFixture[] = [
       b: {
         label: "Wait for a confirmed fix",
         tradeoff: "The customer gets one clear answer, but can't export until then.",
-        strategy: "Say the cause isn't verified and there's no fix date yet. Hold customer instructions for now. Give a status update by 10 AM tomorrow.",
-        allowedFactIds: ["f2", "f4"],
-        must: ["cause", BY_TEN, "hold|wait|until|before"],
+        strategy: "Say a tested workaround exists but should be held back until the cause is verified. Say there's no fix date. Give a status update by 10 AM tomorrow.",
+        allowedFactIds: ["f1", "f2", "f4"],
+        must: ["workaround", "cause", BY_TEN, "hold|wait|until|before"],
         mustNot: ["(?:send|share) (?:you )?the workaround"],
       },
       unsure: {
@@ -79,17 +79,16 @@ Once again, my deepest apologies. Our customers aren't just users — they're pa
         },
         b: {
           replies: {
-            direct_professional: "We don't have a fix yet. {{The root cause isn't verified, so I can't give you a date.}} I'd hold off on sending the customer any steps until we know more. You can tell them we're still investigating. <<I'll update you by 10 AM tomorrow.>>",
-            warm_conversational: "Hi, I know they want an answer today, so here's the honest one. {{We haven't verified the cause yet, so there's no fix date I can stand behind.}} I'd rather wait and give them one clear answer than send steps that might change. <<I'll update you by 10 AM tomorrow.>>",
-            formal_precise: "The issue remains under investigation. {{The root cause has not yet been verified, and no date for a fix is available.}} I recommend that we wait for a confirmed fix before sending the customer instructions. <<I will provide a status update by 10 AM tomorrow.>>",
+            direct_professional: "We don't have a fix yet. {{The root cause isn't verified, so I can't give you a date.}} I have a workaround that worked in my test, but I'd hold it back until we know the cause. You can tell the customer we're still investigating. <<I'll update you by 10 AM tomorrow.>>",
+            warm_conversational: "Hi, I know they want an answer today, so here's the honest one. {{We haven't verified the cause yet, so there's no fix date I can stand behind.}} I do have a workaround that worked in my test, but I'd rather wait and give them one clear answer than send steps that might change. <<I'll update you by 10 AM tomorrow.>>",
+            formal_precise: "The issue remains under investigation. {{The root cause has not yet been verified, and no date for a fix is available.}} A tested workaround exists, but I recommend that we wait for a confirmed fix before sending the customer instructions. <<I will provide a status update by 10 AM tomorrow.>>",
           },
           aiContribution: "“Still investigating, no date yet” is an answer your manager can give today without having to take it back.",
           humanDecision: "You chose to wait for a confirmed fix before giving the customer steps.",
           additionTag: "critical_fact_omitted",
           additionWhy: "Your manager can explain why there's no date instead of guessing at one.",
-          alternativeNote: "You have a tested workaround. If the customer is blocked today, sharing it as temporary may help more.",
+          alternativeNote: "If the customer is blocked today, sharing the workaround as a temporary step may help more.",
           lesson: "“We don't know yet, and here's when I'll report back” is a complete answer.",
-          assumptions: ["Your manager may not know that a tested workaround exists. Consider telling them."],
         },
         unsure: {
           replies: {
@@ -131,22 +130,22 @@ Once again, my deepest apologies. Our customers aren't just users — they're pa
         tradeoff: "Avoids sending two, but the customer keeps waiting.",
         strategy: "Apologise once. Ask the carrier to trace the parcel today and update the customer by 5 PM tomorrow. Don't give an arrival date.",
         allowedFactIds: ["f1", "f2", "f3", "f5"],
-        must: ["trace", "sorry|apologi[sz]e", "5 ?PM tomorrow", PENDING + "|can't see|cannot see"],
+        must: ["trace", "sorry|apologi[sz]e", BY_FIVE, PENDING + "|can't see|cannot see"],
         mustNot: ["second (?:one|replacement)|another (?:one|replacement)"],
       },
       b: {
         label: "Send a second one today",
         tradeoff: "Quicker for the customer, but you may pay for two.",
-        strategy: "Apologise once. Offer to send a second replacement today, without promising an arrival date. Update the customer by 5 PM tomorrow.",
+        strategy: "Apologise once. Send a second replacement today, without promising an arrival date. Update the customer by 5 PM tomorrow.",
         allowedFactIds: ["f1", "f2", "f4", "f5"],
-        must: ["second|another", "today", "sorry|apologi[sz]e", "5 ?PM tomorrow"],
+        must: ["second|another", "today", "sorry|apologi[sz]e", BY_FIVE],
         mustNot: ["\\btrace\\b"],
       },
       unsure: {
         tradeoff: "Lets the customer say how urgent it is.",
         strategy: "Apologise once and say what you know. Ask whether they'd like a trace or a second replacement today. Update them by 5 PM tomorrow.",
         allowedFactIds: ["f1", "f2", "f3", "f4", "f5"],
-        must: ["trace", "second|another", "\\?", "sorry|apologi[sz]e", "5 ?PM tomorrow"],
+        must: ["trace", "second|another", "\\?", "sorry|apologi[sz]e", BY_FIVE],
       },
     },
     judgmentCall: "Whether a second parcel is worth the cost for this customer",
@@ -174,8 +173,8 @@ Thank you for your extraordinary patience — customers like you inspire us to b
       branches: {
         a: {
           replies: {
-            direct_professional: "I'm sorry your replacement hasn't arrived. It left our warehouse on Monday, but the tracking hasn't updated since Tuesday, so I don't know where it is right now. {{I'm going to ask the carrier to trace it today.}} <<I'll write to you by 5 PM tomorrow with what they say.>>",
-            warm_conversational: "I'm sorry, I can see why you're frustrated, especially when you need it for work. Your replacement left us on Monday, but the tracking hasn't moved since Tuesday, so I don't know where it is yet. {{I'll ask the carrier to trace it today.}} <<You'll hear from me by 5 PM tomorrow, whatever they say.>>",
+            direct_professional: "I'm sorry your replacement hasn't arrived. It left our warehouse on Monday, but the tracking hasn't updated since Tuesday, so I don't know where it is right now. {{I'm going to ask the carrier to trace it today.}} <<I'll update you by 5 PM tomorrow, even if the carrier hasn't replied yet.>>",
+            warm_conversational: "I'm sorry, I can see why you're frustrated, especially when you need it for work. Your replacement left us on Monday, but the tracking hasn't moved since Tuesday, so I don't know where it is yet. {{I'll ask the carrier to trace it today.}} <<You'll hear from me by 5 PM tomorrow, whether or not they've found it.>>",
             formal_precise: "I apologise that your replacement has not arrived. It left our warehouse on Monday; the tracking has not been updated since Tuesday, and its current location is unknown. {{I will ask the carrier to trace the parcel today.}} <<I will write to you by 5 PM tomorrow with the result or a status update.>>",
           },
           aiContribution: "Telling the customer what the tracking shows, even though it's incomplete, answers “what's happening?”",
@@ -186,9 +185,9 @@ Thank you for your extraordinary patience — customers like you inspire us to b
         },
         b: {
           replies: {
-            direct_professional: "I'm sorry your replacement hasn't arrived. It left our warehouse on Monday, but tracking stopped on Tuesday and I don't know when it will reach you. {{I can send you a second one today so you're not waiting on the first.}} <<I'll update you by 5 PM tomorrow.>>",
-            warm_conversational: "I'm sorry, that's not good enough when you need it for work. Your replacement left us on Monday, but the tracking hasn't moved since Tuesday and I don't know when it will turn up. {{I'd like to send you another one today so you're not stuck waiting.}} <<I'll check in with you by 5 PM tomorrow.>>",
-            formal_precise: "I apologise that your replacement has not arrived. It left our warehouse on Monday, but the tracking has not been updated since Tuesday, and I cannot confirm a delivery date. {{I can send a second replacement today so that you do not have to wait for the first.}} <<I will update you by 5 PM tomorrow.>>",
+            direct_professional: "I'm sorry your replacement hasn't arrived. It left our warehouse on Monday, but tracking stopped on Tuesday and I don't know when it will reach you. {{I'll send you a second one today so you're not waiting on the first.}} <<I'll update you by 5 PM tomorrow.>>",
+            warm_conversational: "I'm sorry, that's not good enough when you need it for work. Your replacement left us on Monday, but the tracking hasn't moved since Tuesday and I don't know when it will turn up. {{I'll send you another one today so you're not stuck waiting.}} <<I'll check in with you by 5 PM tomorrow.>>",
+            formal_precise: "I apologise that your replacement has not arrived. It left our warehouse on Monday, but the tracking has not been updated since Tuesday, and I cannot confirm a delivery date. {{I will send a second replacement today so that you do not have to wait for the first.}} <<I will update you by 5 PM tomorrow.>>",
           },
           aiContribution: "A second parcel solves the customer's real problem, which is being unable to work.",
           humanDecision: "You chose to send a second replacement today and accept the cost.",
