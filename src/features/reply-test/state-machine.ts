@@ -201,5 +201,7 @@ function slotIsValid(slot: RoundSlot | null, n: RoundNumber): boolean {
   if (slot === null) return true;
   const fixture = getFixture(slot.round.scenario.roleId, n);
   if (!TONE_IDS.includes(slot.toneId) || typeof slot.preferProse !== 'boolean' || !validateRound(slot.round, fixture).ok) return false;
-  return slot.reply === null || validateReply(slot.reply.content, slot.round, fixture, slot.reply.decisionId).ok;
+  if (slot.reply === null) return true;
+  if (!TONE_IDS.includes(slot.reply.toneId) || typeof slot.reply.preferProse !== 'boolean') return false;
+  return validateReply(slot.reply.content, slot.round, fixture, slot.reply.decisionId).ok;
 }

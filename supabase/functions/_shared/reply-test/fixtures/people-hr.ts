@@ -132,7 +132,7 @@ Ultimately, great onboarding is a testament to who we are as a people-first orga
         tradeoff: "The person sees progress today, but may read the form as a yes.",
         strategy: "Suggest the manager acknowledges the request today and shares the form, making clear that nothing is decided until cover is checked.",
         allowedFactIds: ["f1", "f2", "f3"],
-        must: ["form", "today", "cover", "decid|decision"],
+        must: ["form", "today", "cover", "decid|decision|agreed"],
         mustNot: ["\\bcall\\b|20[- ]minute"],
       },
       b: {

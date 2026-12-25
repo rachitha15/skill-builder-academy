@@ -195,7 +195,7 @@ You're in fantastic hands with this setup. Here's to a smooth, successful, and s
           },
           aiContribution: "Swapping the printer while you're still there moves the disruption to a time you can manage.",
           humanDecision: "You chose a short stop now to lower the chance of a jam overnight.",
-          additionWhy: "The lead can expect the stop and knows what it buys them.",
+          additionWhy: "The lead knows the swap is coming and how long it will stop the line.",
           alternativeNote: "If the line can't afford a stop, leave the spare beside it and explain how to switch.",
           lesson: "When you can't explain a fault, offer a way to reduce the risk and state what it costs.",
           assumptions: ["The spare printer may not prevent another jam, because the cause isn't known."],
@@ -203,7 +203,7 @@ You're in fantastic hands with this setup. Here's to a smooth, successful, and s
         unsure: {
           replies: {
             direct_professional: "The label printer jammed three times today. It has run without stopping since 2 PM, but <<we haven't found the cause.>> {{Do you want the spare left beside the line, or swapped in before I leave?}} Swapping means a 15-minute stop. You can call me until 7 PM.",
-            warm_conversational: "Hi, one thing to know: the label printer jammed three times today. It's been fine since 2 PM, but <<we haven't found out why it happened.>> {{Would you like the spare on standby, or shall I swap it in before I leave?}} The swap means a 15-minute stop. I'm on the phone until 7 PM.",
+            warm_conversational: "Hi, one thing to know: the label printer jammed three times today. It's been fine since 2 PM, but <<we haven't found out why it happened.>> {{Would you like the spare on standby, or shall I swap it in before I leave?}} The swap means a 15-minute stop. You can call me until 7 PM.",
             formal_precise: "The label printer jammed three times today. The line has run without stopping since 2 PM, but <<the cause has not yet been identified.>> {{Would you prefer the spare printer on standby, or installed before I leave?}} Installing it requires a 15-minute stop. I can take calls until 7 PM.",
           },
           aiContribution: "Both options use the spare printer. The lead only has to pick the timing.",

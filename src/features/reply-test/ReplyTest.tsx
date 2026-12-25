@@ -35,7 +35,8 @@ export function ReplyTest({ service, analytics }: { service: ReplyTestService; a
   }, [position]);
 
   // The main button stays put while its job changes, so the second tap of a double tap
-  // would skip a screen. It ignores the pointer briefly after each change.
+  // would skip a screen, or pick an answer on the new one. Both ignore the pointer
+  // briefly after each change.
   const [settling, setSettling] = useState(false);
   const settledAt = useRef(position);
   useLayoutEffect(() => {
@@ -101,7 +102,7 @@ export function ReplyTest({ service, analytics }: { service: ReplyTestService; a
         </div>
       </nav>
 
-      <main ref={main} className="mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-10">
+      <main ref={main} className={cn('mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-10', settling && 'pointer-events-none')}>
         {position > 0 && (
           <div className="mb-6">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">

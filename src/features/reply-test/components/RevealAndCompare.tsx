@@ -17,7 +17,7 @@ export function RevealAndCompare({ round, reply, isTransfer }: { round: RoundCon
       <ScreenHeading eyebrow={`To: ${round.scenario.recipient.toLowerCase()}`}>Your improved reply</ScreenHeading>
       <div className="space-y-6">
         <Panel aria-label="Compare the drafts">
-          <div role="group" aria-label="Choose a version" className="mb-4 grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+          <div role="group" aria-label="Choose a version" className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-1 rounded-md bg-muted p-1">
             {([['after', 'Improved reply'], ['before', 'First draft']] as const).map(([id, label]) => (
               <button
                 key={id}

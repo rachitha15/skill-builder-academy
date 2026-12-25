@@ -45,6 +45,14 @@ describe("state machine", () => {
     const changed = reducer(reducer(s, { type: "GO_TO", position: 2 }), { type: "SET_DECISION", decisionId: "a" });
     expect(reachable(changed, 5)).toBe(2);
   });
+  it("discards a saved reply whose voice is missing", () => {
+    const s = atReveal();
+    const bad = { ...s, rounds: { ...s.rounds, 1: { ...s.rounds[1]!, reply: { ...s.rounds[1]!.reply!, toneId: undefined } } } };
+    saveState(bad as never);
+    expect(loadState()).toBeNull();
+    saveState(s);
+    expect(loadState()).not.toBeNull();
+  });
   it("never shows a screen whose data is missing", () => {
     expect(reachable(createInitialState(EXERCISE), 4)).toBe(0);
     expect(reachable(atReveal(), 8)).toBe(4);

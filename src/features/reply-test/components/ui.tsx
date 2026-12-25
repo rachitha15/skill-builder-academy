@@ -19,7 +19,7 @@ export function ScreenHeading({ children, eyebrow }: { children: ReactNode; eyeb
   return (
     <header className="mb-6">
       {eyebrow && <p className="mb-2 text-sm font-semibold text-primary">{eyebrow}</p>}
-      <h1 tabIndex={-1} data-screen-heading className="text-balance text-2xl font-bold leading-tight tracking-tight outline-none sm:text-3xl">
+      <h1 tabIndex={-1} data-screen-heading className="text-balance break-words text-2xl font-bold leading-tight tracking-tight outline-none sm:text-3xl">
         {children}
       </h1>
     </header>
@@ -60,7 +60,7 @@ export function ChoiceCard({ name, value, checked, onChange, label, detail, comp
       <span aria-hidden className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', checked ? 'border-primary' : 'border-muted-foreground')}>
         {checked && <span className="h-2.5 w-2.5 rounded-full bg-primary forced-color-adjust-none forced-colors:bg-[Highlight]" />}
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 [overflow-wrap:anywhere]">
         <span className="block font-semibold leading-snug text-foreground">{label}</span>
         {detail && <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{detail}</span>}
       </span>

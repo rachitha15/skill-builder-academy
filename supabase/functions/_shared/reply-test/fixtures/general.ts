@@ -73,8 +73,8 @@ Ultimately, this is a testament to our commitment to excellence. Looking forward
         a: {
           replies: {
             direct_professional: "The draft is ready. {{I can send it today for review with two Finance figures marked pending.}} <<I'll update you by 10 AM tomorrow.>>",
-            warm_conversational: "Hi, the draft is ready, so you'll have something to tell the team. {{I can send you a review copy today, with the two figures we're still waiting on from Finance marked as pending.}} <<I'll let you know where those stand by 10 AM tomorrow.>>",
-            formal_precise: "The draft is complete, with the exception of two figures that Finance has not yet confirmed. {{I can send a review copy today with both figures clearly marked as pending.}} <<I will provide a status update by 10 AM tomorrow.>>",
+            warm_conversational: "Hi, not quite, but you'll have something to tell the team: the draft is ready. {{I can send you a review copy today, with the two figures we're still waiting on from Finance marked as pending.}} <<I'll let you know where those stand by 10 AM tomorrow.>>",
+            formal_precise: "This cannot be closed today. The draft is complete, with the exception of two figures that Finance has not yet confirmed. {{I can send a review copy today with both figures clearly marked as pending.}} <<I will provide a status update by 10 AM tomorrow.>>",
           },
           aiContribution: "A provisional copy lets your manager start reading today while the two figures are still open.",
           humanDecision: "You chose to share a marked review copy today instead of waiting for the final figures.",
@@ -86,7 +86,7 @@ Ultimately, this is a testament to our commitment to excellence. Looking forward
           replies: {
             direct_professional: "The draft is ready, but {{two Finance figures are still unconfirmed.}} I'll hold off on sharing the final version and <<update you by 10 AM tomorrow.>>",
             warm_conversational: "Hi, we're close, but I don't think we can close it today. {{The draft is ready, and two figures are still waiting on Finance.}} I'd like to hold it until they're confirmed so you only have to read it once. <<I'll let you know where things stand by 10 AM tomorrow.>>",
-            formal_precise: "The draft is ready; however, {{two figures have not yet been confirmed by Finance.}} I will hold the document until both are confirmed. <<I will provide a status update by 10 AM tomorrow.>>",
+            formal_precise: "This cannot be closed today. The draft is ready; however, {{two figures have not yet been confirmed by Finance.}} I will hold the document until both are confirmed. <<I will provide a status update by 10 AM tomorrow.>>",
           },
           aiContribution: "Naming the two open figures tells your manager exactly why this can't close today.",
           humanDecision: "You chose to wait for confirmed figures before sharing the document.",
@@ -98,12 +98,12 @@ Ultimately, this is a testament to our commitment to excellence. Looking forward
         unsure: {
           replies: {
             direct_professional: "The draft is ready; two Finance figures are still pending. {{I can send a review copy today if that helps}}, or <<update you by 10 AM tomorrow>> on the final version.",
-            warm_conversational: "Hi, the draft is ready, though we're still waiting on two figures from Finance. {{Would a review copy today be useful, with those two marked?}} If you'd rather wait for the final numbers, that's fine too. <<Either way, I'll update you by 10 AM tomorrow.>>",
-            formal_precise: "The draft is ready, although two Finance figures have not yet been confirmed. {{If a review copy would be useful today, I can send one with both figures marked as pending.}} Otherwise, <<I will provide a status update by 10 AM tomorrow.>>",
+            warm_conversational: "Hi, not quite yet. The draft is ready, but we're still waiting on two figures from Finance. {{Would a review copy today be useful, with those two marked?}} If you'd rather wait for the final numbers, that's fine too. <<Either way, I'll update you by 10 AM tomorrow.>>",
+            formal_precise: "This cannot be closed today. The draft is ready, but two Finance figures have not yet been confirmed. {{Would a review copy be useful today, with both figures marked as pending?}} In either case, <<I will provide a status update by 10 AM tomorrow.>>",
           },
           aiContribution: "Offering the review copy as an option finds out what your manager needs without slowing them down.",
           humanDecision: "You weren't sure what your manager needs, so the reply offers a choice and commits only to an update.",
-          additionWhy: "One easy question replaces a guess about what your manager wants.",
+          additionWhy: "It offers a review copy without guessing whether your manager wants one.",
           alternativeNote: "Once you know whether they want to read or to forward, pick one route and drop the question.",
           lesson: "When you don't know what someone needs, offer a clear choice and promise only what you control.",
           assumptions: ["You don't yet know whether your manager wants to read the draft or forward final figures."],
@@ -135,7 +135,7 @@ Ultimately, this is a testament to our commitment to excellence. Looking forward
         tradeoff: "They can start right away, but they still build the slides alone.",
         strategy: "Offer the old outline today as a starting point. Be clear that you can't build slides before Thursday.",
         allowedFactIds: ["f1", "f2", "f4"],
-        must: ["outline", "today", "can't|cannot|won't|will not|only"],
+        must: ["outline", "today", "can't|cannot|won't|will not|only|not able|unable|don't have (?:the |any )?time"],
         mustNot: ["review your slides|review the slides"],
       },
       b: {

@@ -71,9 +71,12 @@ export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
     const wanted = history.replyTest ?? 0;
     const target = reachable(latest.current, wanted);
     dispatch({ type: 'GO_TO', position: target });
-    // This entry points at a step that no longer exists, and the screen isn't changing,
-    // so the effect below won't correct it.
-    if (target === latest.current.position && target !== wanted) writeEntry(target, false);
+    // Forward can land on a step that no longer exists while the screen stays the same,
+    // so the effect below won't correct it. Return to the entry the learner came from.
+    if (target === latest.current.position && target !== wanted) {
+      if (history.depth && history.previous === target) navigate(-1);
+      else writeEntry(target, false);
+    }
     // Runs when the URL entry changes. Everything else it reads is current by then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);

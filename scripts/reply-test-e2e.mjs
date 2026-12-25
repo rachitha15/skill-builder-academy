@@ -170,6 +170,33 @@ section('double tap', async () => {
   seen.push(await step());
   check('a double tap never skips a screen', ['Step 1', 'Step 3', 'Step 4'].every((s, i) => seen[i].startsWith(s)), seen.join(' | '));
   await context.close();
+
+  // In landscape the button scrolls with the page, so new content lands under the finger.
+  for (const [width, height] of [[667, 375], [844, 390]]) {
+    const wide = await open({ width, height, hasTouch: true, isMobile: true });
+    let downloads = 0;
+    wide.page.on('download', () => downloads++);
+    const tapTwice = async (name) => {
+      await button(wide.page, name).scrollIntoViewIfNeeded();
+      const box = await button(wide.page, name).boundingBox();
+      for (let i = 0; i < 2; i++) {
+        await wide.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await wide.page.waitForTimeout(150);
+      }
+      await wide.page.waitForTimeout(500);
+    };
+    await start(wide.page);
+    await wide.page.waitForTimeout(500);
+    await tapTwice('Make it better');
+    const picked = await wide.page.locator('input[name="decision"]:checked').count();
+    await wide.page.locator('input[name="decision"]').first().check();
+    await button(wide.page, 'Show my improved reply').click();
+    await wide.page.waitForTimeout(500);
+    await tapTwice('Get my writing playbook');
+    const arrived = /Step 4/.test(await wide.page.getByText(/Step \d of 4/).innerText());
+    check(`landscape ${width}x${height}: a double tap picks and downloads nothing`, picked === 0 && downloads === 0 && arrived, `picked=${picked} downloads=${downloads}`);
+    await wide.context.close();
+  }
 });
 
 section('history after start over', async () => {
@@ -197,22 +224,37 @@ section('history after start over', async () => {
   check('Forward stays put when the next step needs a new reply', /Step 2 of 4/.test(await page.getByText(/Step \d of 4/).innerText()) && !(await page.getByText('Second situation').count()));
   await button(page, 'Show my improved reply').click();
   await page.getByTestId('improved-reply').waitFor();
+  const steps = [];
+  for (let i = 0; i < 2; i++) {
+    await page.goBack();
+    await page.waitForTimeout(100);
+    steps.push((await page.getByText(/Step \d of 4/).innerText()).slice(0, 6));
+  }
+  check('every Back press after that moves one step', steps.join() === 'Step 2,Step 1', steps.join());
   await context.close();
 });
 
 section('enlarged text, landscape and high contrast', async () => {
-  const big = await open({ width: 390, height: 844 });
-  await big.page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
-  await start(big.page);
-  let fine = await layout(big.page, '200% scenario');
-  await button(big.page, 'Make it better').click();
-  await big.page.locator('input[name="decision"]').first().check();
-  fine = (await layout(big.page, '200% decision')) && fine;
-  await button(big.page, 'Show my improved reply').click();
-  await big.page.getByTestId('improved-reply').waitFor();
-  fine = (await layout(big.page, '200% reveal')) && fine;
-  check('text at 200% fits a 390px phone', fine);
-  await big.context.close();
+  for (const width of [320, 360, 390]) {
+    const big = await open({ width, height: 844 });
+    await big.page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
+    await big.page.goto(`${BASE}/reply-test`);
+    let fine = await layout(big.page, `200% landing ${width}`);
+    await start(big.page, 'Finance');
+    fine = (await layout(big.page, `200% scenario ${width}`)) && fine;
+    await button(big.page, 'Make it better').click();
+    await big.page.locator('input[name="decision"]').first().check();
+    fine = (await layout(big.page, `200% decision ${width}`)) && fine;
+    await button(big.page, 'Show my improved reply').click();
+    await big.page.getByTestId('improved-reply').waitFor();
+    fine = (await layout(big.page, `200% reveal ${width}`)) && fine;
+    const tab = await button(big.page, 'Improved reply').evaluate((el) => el.scrollWidth <= el.clientWidth);
+    if (SHOTS) await shot(big.page, `big-${width}-reveal`);
+    await button(big.page, 'Get my writing playbook').click();
+    fine = (await layout(big.page, `200% playbook ${width}`)) && fine;
+    check(`text at 200% fits a ${width}px phone`, fine && tab, `tab fits: ${tab}`);
+    await big.context.close();
+  }
 
   const wide = await open({ width: 667, height: 375 });
   await start(wide.page);

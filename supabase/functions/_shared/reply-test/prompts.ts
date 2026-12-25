@@ -65,7 +65,7 @@ is uniquely identifiable as human/AI. Return JSON only matching the schema.
 
 LIMITS
 - Carry out every part of the selected strategy, with its times written the way the facts write them.
-- improvedReply: usually 30 to 110 words. Plain text, no markdown bold, no links, no placeholders such as [Name].
+- improvedReply: usually 30 to 110 words. Plain text, no markdown bold, no links. Use hyphens for any list. Never write a placeholder such as [Name] or invent a person's name: the recipient has none.
 - Say what the sender can do ("I can send ..."), never that it has been done or attached.
 - changes[].before must be copied exactly from the baseline; changes[].after exactly from improvedReply; at most ${LIMITS.quote} characters each. why: at most ${LIMITS.why} characters.
 - factIdsUsed: only IDs listed in the selected option's allowedFactIds.
@@ -87,6 +87,7 @@ const REPAIR_HINTS: Record<string, string> = {
   invented_specifics: "a time, date, amount or count isn't in the facts",
   claims_completed_action: "the reply says something was already done; say what the sender can do",
   promises_outcome: "the reply promises a result the sender doesn't control; promise an update instead",
+  placeholder_or_invented_name: "the reply has a placeholder or a made-up name; open without a name and add no signature",
   fact_outside_branch: "factIdsUsed has an ID that isn't in allowedFactIds",
   before_not_in_baseline: "changes[].before must be copied exactly from the baseline",
   after_not_in_reply: "changes[].after must be copied exactly from improvedReply",

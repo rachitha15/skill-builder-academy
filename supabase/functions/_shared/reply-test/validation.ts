@@ -56,8 +56,9 @@ export function novelSpecifics(text: string, source: string): string[] {
 }
 
 const ALREADY_DONE = [
-  /\b(?:I|we)(?:'ve| have) (?:already |just |now )?(?:sent|shared|attached|submitted|emailed|closed|deployed|released|published|approved|paid|booked|opened|arranged|scheduled|forwarded|processed|refunded|dispatched|fixed|resolved)\b/i,
-  /\b(?:I|we) (?:already |just )?(?:sent|shared|attached|submitted|emailed|closed|deployed|approved|paid|booked|forwarded|refunded|dispatched)\b/i,
+  /\b(?:I|we)(?:'ve| have) (?:already |just |now )?(?:sent|shared|attached|submitted|emailed|closed|deployed|released|published|approved|paid|booked|opened|arranged|scheduled|forwarded|processed|refunded|dispatched|fixed|resolved|asked|contacted|spoken|started|requested|checked|swapped|replaced|left|marked|raised|reviewed|chased)\b/i,
+  /\b(?:I|we) (?:already |just )?(?:sent|shared|attached|submitted|emailed|closed|deployed|approved|paid|booked|forwarded|refunded|dispatched|asked|contacted|requested|checked|swapped|chased)\b/i,
+  /\b(?:is|are) (?:already |now )?on (?:its|their|the) way\b/i,
   /\b(?:attached|enclosed)\b/i,
   /\bplease find\b/i,
   /\b(?:has|have) (?:now |already )?been (?:sent|approved|confirmed|signed off|finali[sz]ed|resolved|fixed|paid|closed|deployed|shared)\b/i,
@@ -69,7 +70,10 @@ const GUARANTEE = [
   /\b(?:I|we)(?:'ll| will) (?:definitely|certainly|absolutely|make sure|ensure)\b/i,
   /\b(?:will|'ll) be (?:final|finished|complete|completed|confirmed|fixed|resolved|delivered|paid|approved|closed|matched|ready|signed off)\b/i,
   // "the final version ... by 10 AM", but not "an update on the final version by 10 AM"
-  /\b(?:final|finished|completed?|full|confirmed) (?:version|report|document|summary|file|release|copy|figures?|numbers?)\b(?:(?!\b(?:update|status|let you know)\b)[^.;])*?\b(?:by|before|today|tonight|tomorrow)\b/i,
+  /\b(?:final|finished|completed?|full|confirmed) (?:version|report|document|summary|file|release|copy|figures?|numbers?|plan|checklist|reconciliation|budget|campaign|notes)\b(?:(?!\b(?:update|status|let you know)\b)[^.;])*?\b(?:by|before|today|tonight|tomorrow)\b/i,
+  /\b(?:I|we)(?:'ll| will) (?:close|pay|deploy|finali[sz]e|complete|finish|fix|resolve)\b/i,
+  /\b(?:I|we)(?:'ll| will) have (?:it|this|them|everything) (?:closed|paid|finali[sz]ed|finished|fixed|resolved|matched|ready|approved|confirmed|done)\b/i,
+  /\byou(?:'ll| will) have (?:it|them|the [a-z ]+?) (?:by|tomorrow|this week|on (?:mon|tues|wednes|thurs|fri)day)\b/i,
   // Someone else's action, promised on their behalf.
   /\b(?!(?:I|we|you)\b)[a-z]+(?:'ll| will) (?:confirm|approve|sign off|reply|respond|deliver|arrive|finish|reach)\b/i,
 ];
@@ -78,6 +82,8 @@ const GUARANTEE = [
 const EXCUSED_BEFORE = /(?:\b(?:not|never|no|cannot|unable|whether|when|if|once|until|before|unless|after)\b|n't\b)[^,;:—–]*$/i;
 const EXCUSED_BY_OPENING = /^(?:once|when|if|after|until|unless|as soon as)\b[^,]*,/i;
 const EXCUSED_AFTER = /^[^,;:—–]{0,30}?\b(?:once|when|if|after|unless|until|as soon as)\b(?! \d)/i;
+// "If you send the form, it will be paid this week": the "if" doesn't excuse the date.
+const DATED = /\b(?:tomorrow|tonight|this (?:week|month)|by \d|by (?:mon|tues|wednes|thurs|fri)day)\b/i;
 const NEVER_EXCUSED = /^(?:attached|enclosed|guarantee|rest assured)/i;
 
 function claims(sentence: string, patterns: RegExp[], conditional: boolean): boolean {
@@ -87,7 +93,7 @@ function claims(sentence: string, patterns: RegExp[], conditional: boolean): boo
       const before = sentence.slice(0, match.index);
       const after = sentence.slice(match.index + match[0].length);
       if (EXCUSED_BEFORE.test(before)) return false;
-      return !(conditional && (EXCUSED_BY_OPENING.test(sentence) || EXCUSED_AFTER.test(after)));
+      return !(conditional && ((EXCUSED_BY_OPENING.test(sentence) && !DATED.test(after)) || EXCUSED_AFTER.test(after)));
     }),
   );
 }
@@ -100,6 +106,15 @@ export function unsafeCommitments(text: string): string[] {
     ...(all.some((s) => claims(s, GUARANTEE, true)) ? ["promises_outcome"] : []),
   ];
 }
+
+const NEGATED = /(?:\b(?:not|never|cannot|without)\b|n't\b)(?:(?!\b(?:but|so|and)\b)[^,;:.!?\n—–])*$/i;
+/** True when `pattern` appears and isn't being declined ("I'd rather not send it today"). */
+const offers = (text: string, pattern: string): boolean =>
+  [...text.matchAll(new RegExp(pattern, "gi"))].some((m) => !NEGATED.test(text.slice(0, m.index)));
+
+const PLACEHOLDER = /\[[A-Za-z][^\]\n]{0,40}\]/;
+const GREETS_A_NAME = /^(?:Hi|Hello|Hey|Dear) (?!Team\b|All\b|Everyone\b|There\b)[A-Z][a-z]+/;
+const withoutListNumbers = (text: string): string => text.replace(/^\s*\d+[.)]\s+/gm, "");
 
 const MARKUP = /<\/?[a-z][^>]*>|\bhttps?:|\bwww\.|\]\(|```/i;
 const EMAIL = /[\w.+-]+@[\w-]+\.\w+/;
@@ -204,16 +219,17 @@ export function validateReply(
   // Branch rules: the selected strategy must be visible and the other must not leak in.
   const matchable = normaliseTimes(text).replace(/’/g, "'");
   for (const pattern of rule.must) if (!new RegExp(pattern, "i").test(matchable)) issues.push("branch_requirement_missing");
-  for (const pattern of rule.mustNot ?? []) if (new RegExp(pattern, "i").test(matchable)) issues.push("other_branch_leaked");
+  for (const pattern of rule.mustNot ?? []) if (offers(matchable, pattern)) issues.push("other_branch_leaked");
 
   const commentary = [
     reply.aiContribution, reply.humanDecision, reply.alternativeNote, reply.transferLesson,
     ...reply.remainingAssumptions, ...reply.changes.map((c) => c.why),
   ].join("\n");
   const source = sourceText(template) + "\n" + round.scenario.incoming;
-  if (novelSpecifics(text, source).length || inventedInCommentary(commentary, `${source}\n${round.baseline}\n${text}`).length) issues.push("invented_specifics");
+  if (novelSpecifics(withoutListNumbers(text), source).length || inventedInCommentary(commentary, `${source}\n${round.baseline}\n${text}`).length) issues.push("invented_specifics");
   issues.push(...unsafeCommitments(text));
   if (MARKUP.test(text + "\n" + commentary) || /\*\*/.test(text) || EMAIL.test(text + commentary)) issues.push("markup_or_contact_details");
+  if (PLACEHOLDER.test(text) || GREETS_A_NAME.test(text)) issues.push("placeholder_or_invented_name");
   // The one style pattern that is never right in a message a person sends.
   if (softStyleChecks(text).includes("ai_disclaimer")) issues.push("ai_disclaimer");
 

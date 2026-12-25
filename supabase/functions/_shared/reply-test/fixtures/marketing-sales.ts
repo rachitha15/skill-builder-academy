@@ -84,7 +84,7 @@ I can't wait to watch this pivotal campaign soar to new heights. Let's make some
         },
         b: {
           replies: {
-            direct_professional: "Not today. {{The creative draft is finished, but two budget values are still waiting for confirmation.}} I'd rather bring you both together so you can approve the campaign once. <<I'll update you by 10 AM tomorrow.>>",
+            direct_professional: "Not today. {{The creative draft is finished, but two budget values are still waiting for confirmation.}} I'd rather show you the creative and the budget together so you can approve the campaign once. <<I'll update you by 10 AM tomorrow.>>",
             warm_conversational: "Hi, nearly, but not today. {{The creative draft is finished, and we're still waiting on two budget values.}} I'd like to bring you the whole thing together so you only have to approve it once. <<I'll let you know where we are by 10 AM tomorrow.>>",
             formal_precise: "The campaign is not yet ready for approval. {{The creative draft is complete, but two budget values are awaiting confirmation.}} I would prefer to present both together so that a single decision covers the campaign. <<I will provide a status update by 10 AM tomorrow.>>",
           },
@@ -180,8 +180,8 @@ I look forward to embarking on this exciting journey together!`,
       branches: {
         a: {
           replies: {
-            direct_professional: "Partly. The product exports a standard calendar file. Could you check whether your system can import one? <<We haven't tested a direct connection to your booking system, so I can't confirm that.>> {{I can send you the export guide today so your team can see what works now.}}",
-            warm_conversational: "Thanks for coming to the demo. The short answer is partly: you can export a standard calendar file today. <<We haven't tested a direct connection to your booking system, so I don't want to promise that.>> {{I can send you the export guide today so your team can see exactly what's possible.}}",
+            direct_professional: "I can't confirm that yet. The product exports a standard calendar file. Could you check whether your system can import one? <<We haven't tested a direct connection to your booking system.>> {{I can send you the export guide today so your team can see what works now.}}",
+            warm_conversational: "Thanks for coming to the demo. I can't confirm that yet. You can export a standard calendar file today, but <<we haven't tested a direct connection to your booking system, so I don't want to promise that.>> {{I can send you the export guide today so your team can see what the export does.}}",
             formal_precise: "Thank you for attending the demo. The product supports export of a standard calendar file. <<A direct connection to your booking system has not been tested, so I cannot confirm it.>> {{I can send the export guide today so that your team can assess what is currently available.}}",
           },
           aiContribution: "The export guide gives the client something concrete for their team while the direct connection is untested.",

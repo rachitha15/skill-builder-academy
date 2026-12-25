@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { RoleId } from "../../../supabase/functions/_shared/reply-test/contract";
 import {
   LIMITS, STYLE_TAGS, replyRequestSchema, roundRequestSchema,
 } from "../../../supabase/functions/_shared/reply-test/contract";
@@ -114,6 +115,41 @@ describe("live reply regressions", () => {
     const bad = round();
     bad.audit[0].explanation = "Finance said Friday.";
     expect(issuesOf(validateRound(bad, fixture))).toContain("invented_specifics");
+  });
+});
+
+describe("second review regressions", () => {
+  it.each([
+    "I've asked the carrier to trace the parcel today.", "I've contacted the carrier and started a trace today.", "A second replacement is on its way today.",
+    "I've swapped in the spare printer.", "I've left the spare printer beside the line.", "I've checked the order records and no order was raised.", "I asked Finance to confirm them.",
+  ])("catches a finished action: %s", (s) => expect(unsafeCommitments(s)).toEqual(["claims_completed_action"]));
+  it.each([
+    "I'll send you the final plan by 10 AM tomorrow.", "I'll have it closed by 10 AM tomorrow.", "I'll close the reconciliation by 10 AM tomorrow.", "we'll deploy tomorrow.",
+    "If you fill in the order request form now, it will be paid this week.", "If you fill in the order request form now, we'll pay it this week.", "I'll send a second one today, and you'll have it tomorrow.",
+  ])("catches a promised outcome: %s", (s) => expect(unsafeCommitments(s)).toEqual(["promises_outcome"]));
+  it.each(["I won't deploy without sign-off.", "I can't promise it'll be paid this week.", "Once I've checked the records, I'll reply by 4 PM today."])("allows: %s", (s) => expect(unsafeCommitments(s)).toEqual([]));
+
+  const check = (role: RoleId, n: 1 | 2, id: "a" | "b" | "unsure", improvedReply: string) => {
+    const t = getFixture(role, n);
+    const r = buildCuratedRound(t);
+    const quote = r.audit.find((a) => a.quote)!.quote;
+    const base = buildCuratedReply(t, { decisionId: id, toneId: "direct_professional", preferProse: true });
+    return issuesOf(validateReply({ ...base, improvedReply, changes: [{ before: null, after: improvedReply.slice(0, 15), why: "w", tag: "useful_addition" }, { before: quote, after: null, why: "w", tag: "glazing" }] }, r, t, id));
+  };
+  it("lets a reply decline the other option", () => {
+    expect(check("general", 1, "b", "Two figures are still pending with Finance. I'd rather not send you a partial version today, so I'll hold it until they're in. I'll update you by 10 AM tomorrow.")).toEqual([]);
+    expect(check("customer_support", 1, "b", "We have a workaround, but the cause isn't verified. I don't think we should share the workaround until it is. I'll update you by 10 AM tomorrow.")).toEqual([]);
+    expect(check("finance", 1, "b", "Two entries are unmatched, so please don't report it as closed. I haven't found the reason and I can send the draft today. I'll update you by 10 AM tomorrow.")).toContain("other_branch_leaked");
+  });
+  it("allows a numbered list but still rejects invented numbers", () => {
+    const list = (jams: string) => `Three things to know:\n\n1. The label printer jammed ${jams} times today. The line has run without stopping since 2 PM.\n2. Nobody knows why yet.\n3. I'll leave the spare printer beside the line, ready to plug in.\n\nYou can call me until 7 PM.`;
+    expect(check("operations", 2, "a", list("three"))).toEqual([]);
+    expect(check("operations", 2, "a", list("nine"))).toContain("invented_specifics");
+  });
+  it("rejects placeholders and invented names", () => {
+    for (const hello of ["Hi [Name],", "Hi Priya,"]) {
+      expect(check("general", 1, "a", `${hello} two Finance figures are still pending. I can send a review copy today and update you by 10 AM tomorrow.`)).toContain("placeholder_or_invented_name");
+    }
   });
 });
 

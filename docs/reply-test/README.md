@@ -71,7 +71,7 @@ The build also writes `dist/reply-test/index.html`, so link previews show this p
 | `supabase/migrations/20261225_create_reply_test_limits.sql` | Call counters for live mode |
 | `src/test/reply-test/`, `scripts/reply-test-e2e.mjs` | Tests |
 
-Existing files changed: `src/App.tsx` (one lazy route), `vite.config.ts` (one build plugin), `supabase/config.toml` (one function entry), `CLAUDE.md` (one section). New at the root: `.env.example`.
+Existing files changed: `src/App.tsx` (one lazy route with its own error screen), `vite.config.ts` (one build plugin), `supabase/config.toml` (one function entry), `CLAUDE.md` (one section). New at the root: `.env.example`.
 
 **Versions:** round prompt `round-v2`, reply prompt `reply-v2`, schema version 1, every scenario template version 1.
 
@@ -130,3 +130,5 @@ Provider errors, timeouts, refusals, invalid output and reached limits all retur
 ## Limits of the checks
 
 The validators catch wrong quotes, invented times and amounts, claims that something was already done, and promises nobody controls. They can't prove a live reply is true. That is why live mode needs human review first.
+
+In a one-off check with hand-written samples, they accepted 53 of 57 good replies and caught 19 of 21 bad ones. A wrongly rejected reply is replaced by a curated one. The two bad replies that got through were an implied promise ("it can go into this week's payment run") and an untested reassurance ("it should work fine"), so look for those when reviewing live output.

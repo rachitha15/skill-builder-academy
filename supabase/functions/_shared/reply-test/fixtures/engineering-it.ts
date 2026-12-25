@@ -97,7 +97,7 @@ This isn't merely a release. It's a pivotal leap forward for the entire organisa
         unsure: {
           replies: {
             direct_professional: "Not yet. The release is tested, but sign-off is outstanding and we won't deploy without it. {{Would draft release notes help the other teams prepare, or should we wait?}} I can send them for review today. <<Either way, I'll update you by 10 AM tomorrow.>>",
-            warm_conversational: "Hi, not yet. Testing is done, but we're waiting for sign-off, and we won't deploy without it. {{Do you think the other teams would find draft release notes useful today, or would they cause confusion?}} I can send them if so. <<I'll update you by 10 AM tomorrow either way.>>",
+            warm_conversational: "Hi, not yet. Testing is done, but we're waiting for sign-off, and we won't deploy without it. {{Do you think draft release notes would help the other teams today, or confuse them?}} If they'd help, I can send you the notes today. <<I'll update you by 10 AM tomorrow either way.>>",
             formal_precise: "The release is tested but not yet approved. Sign-off is outstanding, and no deployment will take place without it. {{Would it be useful for other teams to have the draft release notes today?}} If so, I can send them for review. <<I will provide a status update by 10 AM tomorrow.>>",
           },
           aiContribution: "Your manager talks to those teams and can judge whether draft notes would help or confuse them.",

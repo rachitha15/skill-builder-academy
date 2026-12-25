@@ -186,12 +186,12 @@ Thank you for your extraordinary patience — customers like you inspire us to b
         b: {
           replies: {
             direct_professional: "I'm sorry your replacement hasn't arrived. It left our warehouse on Monday, but tracking stopped on Tuesday and I don't know when it will reach you. {{I'll send you a second one today so you're not waiting on the first.}} <<I'll update you by 5 PM tomorrow.>>",
-            warm_conversational: "I'm sorry, that's not good enough when you need it for work. Your replacement left us on Monday, but the tracking hasn't moved since Tuesday and I don't know when it will turn up. {{I'll send you another one today so you're not stuck waiting.}} <<I'll check in with you by 5 PM tomorrow.>>",
+            warm_conversational: "I'm sorry your replacement hasn't arrived, especially when you need it for work. It left us on Monday, but the tracking hasn't moved since Tuesday and I don't know when it will turn up. {{I'll send you another one today so you're not stuck waiting.}} <<I'll check in with you by 5 PM tomorrow.>>",
             formal_precise: "I apologise that your replacement has not arrived. It left our warehouse on Monday, but the tracking has not been updated since Tuesday, and I cannot confirm a delivery date. {{I will send a second replacement today so that you do not have to wait for the first.}} <<I will update you by 5 PM tomorrow.>>",
           },
-          aiContribution: "A second parcel solves the customer's real problem, which is being unable to work.",
+          aiContribution: "The customer needs the item for work. A second parcel means they no longer depend on finding the first.",
           humanDecision: "You chose to send a second replacement today and accept the cost.",
-          additionWhy: "It fixes the customer's problem without waiting for the carrier.",
+          additionWhy: "The customer gets a second parcel sent today, without waiting for the carrier.",
           alternativeNote: "If the item is costly and the customer can manage for a day, trace the first parcel before sending another.",
           lesson: "Ask what the delay costs the other person. It often shows you a better fix than an apology.",
           assumptions: ["The first parcel may still arrive. Decide what you'd like the customer to do with it."],
