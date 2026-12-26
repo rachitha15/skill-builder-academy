@@ -16,7 +16,7 @@ export function LaunchHome() {
     <LaunchShell>
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-16 pt-10 sm:px-8 sm:pt-20">
         <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <p className="mb-3 font-semibold text-primary">The Reply Test</p>
             <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
               AI wrote your email. Would you send it?
@@ -31,7 +31,7 @@ export function LaunchHome() {
           </div>
 
           {/* Unmarked on purpose: finding the problem is the test. */}
-          <figure className="rounded-lg border border-border bg-card p-5 sm:p-6">
+          <figure className="min-w-0 rounded-lg border border-border bg-card p-5 sm:p-6">
             <figcaption className="text-sm text-muted-foreground">Your manager asks:</figcaption>
             <p className="mt-1 text-lg leading-relaxed">“{CHALLENGE.incoming}”</p>
             <div className="mt-5 border-t border-border pt-5">

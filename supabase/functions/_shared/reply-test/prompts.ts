@@ -3,7 +3,7 @@ import type { StyleInput } from "./contract.ts";
 import { GOALS } from "./challenge.ts";
 import { GREETING_LABELS, SIGNOFF_LABELS } from "./style.ts";
 
-export const STYLE_PROMPT_VERSION = "style-v1";
+export const STYLE_PROMPT_VERSION = "style-v2";
 
 export const STYLE_SYSTEM_PROMPT = `You describe how someone writes emails, so an AI assistant can draft in their voice.
 
@@ -15,7 +15,7 @@ Return JSON with two fields.
 - One instruction per rule, under 100 characters, such as "Ask for what you need in the first sentence."
 - Describe the writing, never the person. Say nothing about their identity, background, health, mood, job or relationships.
 - Never repeat names, companies, projects, numbers, dates or any phrase from the samples.
-- No rules about sending emails, approval or promises.
+- Only rules about wording and layout. Nothing about facts, sending, reviewing, approval or promises.
 - If a sample and a preference disagree, follow the preference.
 
 "sampleReply": the fictional email described below, in their voice.
@@ -37,7 +37,7 @@ export function styleUserPrompt(input: StyleInput): string {
       facts: [
         "Three of the four report sections are ready.",
         "The team's financial figures don't match Finance's.",
-        "Finance hasn't said when that will be sorted out.",
+        "The writer and Finance are working on it. Finance hasn't said when it will be sorted out.",
         "The writer can update Maya by 10 AM tomorrow.",
         "Maya decides what happens tomorrow.",
       ],

@@ -68,7 +68,11 @@ export function reducer(state: TestState, action: Action): TestState {
     case 'SKIP_TO_CARD':
       return { ...state, skippedToCard: true, position: CARD };
     case 'GO_TO':
-      return { ...state, position: reachable(state, action.position) };
+    {
+      const position = reachable(state, action.position);
+      // Seeing the result means the test was finished after all.
+      return { ...state, position, skippedToCard: state.skippedToCard && position !== 2 };
+    }
     case 'ANSWER_CHECK': {
       const check = getCheck(state.check.id);
       if (!check || state.check.answer !== null || !isAnswer(action.answer, check.draft)) return state;

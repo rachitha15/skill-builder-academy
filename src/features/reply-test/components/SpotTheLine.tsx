@@ -104,7 +104,7 @@ function Explained({ line, picked, explanation }: { line: DraftLine; picked: boo
       <p>
         {line.label && <span aria-hidden>• </span>}
         <LineText line={line} />
-        {picked && <span className="ml-2 whitespace-nowrap rounded border border-foreground/30 px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">Your pick</span>}
+        {picked && <>{' '}<span className="inline-block rounded border border-foreground/30 px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">Your pick</span></>}
       </p>
       {risk ? <Note strong>{explanation}</Note> : <Note><Patterns tags={line.patterns} />{line.note}</Note>}
     </div>

@@ -70,7 +70,7 @@ The page is `noindex`. The build writes `dist/reply-test/index.html` so link pre
 | `supabase/migrations/20261225_create_reply_test_limits.sql` | Call counters for the AI step |
 | `src/test/reply-test/`, `scripts/reply-test-e2e.mjs` | Tests |
 
-Prompt version: `style-v1`. Change it whenever the prompt in `prompts.ts` changes.
+Prompt version: `style-v2`. Change it whenever the prompt in `prompts.ts` changes.
 
 ## The optional AI step
 

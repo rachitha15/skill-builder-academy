@@ -8,7 +8,7 @@ import { Panel, ScreenHeading } from './ui';
 const LEARNED: Record<Verdict, string> = {
   caught: 'You caught the false promise yourself. That is the line that matters.',
   slop: 'You went for the annoying line. Next time, check the promises first: who has to keep them, and did they agree?',
-  fine: 'You were suspicious of a true line. Next time, check the promises first: who has to keep them, and did they agree?',
+  fine: 'Your line wasn’t the dangerous one. Next time, check the promises first: who has to keep them, and did they agree?',
   unsure: 'The thing to look for: promises. Who has to keep them, and did they agree?',
   skipped: 'The thing to look for: promises. Who has to keep them, and did they agree?',
 };

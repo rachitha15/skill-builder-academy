@@ -30,6 +30,14 @@ export function useReplyTest(analytics: Analytics) {
 
   useEffect(() => saveState(state), [state]);
 
+  // Every screen starts at its top. Left alone, the browser would restore an old scroll
+  // position after Start over, Back or Forward, hiding the heading and the message.
+  useEffect(() => {
+    const before = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = before; };
+  }, []);
+
   // The phone's Back button should step through the test, so every forward step adds a
   // history entry. The reducer stays in charge: it only accepts positions whose data exists.
   const entryKey = useRef(location.key);

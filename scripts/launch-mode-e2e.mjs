@@ -210,6 +210,16 @@ try {
     await context.close();
   }
 
+  // --- Home with text at 200%
+  for (const width of [320, 390]) {
+    const { context, page } = await open({ viewport: { width, height: 844 } });
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
+    await page.goto(launch.base);
+    await title(page, 'AI wrote your email. Would you send it?').waitFor();
+    check(`home at ${width}px fits with text at 200%`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await context.close();
+  }
+
   // --- Layout
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]) {
     const { context, page } = await open({ viewport: { width, height }, deviceScaleFactor: SHOTS ? 2 : 1 });

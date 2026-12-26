@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { StyleInput, StylePreferences } from '../core';
-import { GREETINGS, GREETING_LABELS, PROVIDER_NAMES, SIGNOFFS, SIGNOFF_LABELS, STYLE_LIMITS } from '../core';
+import { GREETINGS, GREETING_LABELS, PROVIDER_NAMES, SIGNOFFS, SIGNOFF_LABELS, STYLE_LIMITS, splitDislikes } from '../core';
 import type { StyleDraft } from '../style-draft';
 import { instructionsOf, profileOf, styleInputOf } from '../style-draft';
 import type { Stylist } from '../stylist';
@@ -28,6 +28,8 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
   const profile = profileOf(value, goal);
   const hasSample = input.samples.length > 0;
   const rebuilt = profile.instructions;
+  const byModel = value.model?.goal === goal;
+  const stillThere = splitDislikes(value.dislikes).filter((d) => profile.sampleReply.toLowerCase().includes(d.toLowerCase()));
 
   // Any change to the input makes an earlier model answer out of date.
   const set = (patch: Partial<StyleDraft>) => {
@@ -44,11 +46,12 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
     try {
       const model = await stylist.personalize(input, sessionId, controller.signal);
       if (controller.signal.aborted) return;
-      onChange((d) => ({ ...d, model, failure: null, edited: null }));
+      // Instructions edited by hand stay. The link under them switches to this version.
+      onChange((d) => ({ ...d, model: { goal, profile: model }, failure: null }));
       onPersonalized('model');
     } catch (error) {
       if (controller.signal.aborted) return;
-      onChange((d) => ({ ...d, model: null, failure: error instanceof StylistError ? error.reason : 'unavailable' }));
+      onChange((d) => ({ ...d, failure: error instanceof StylistError ? error.reason : 'unavailable' }));
       onPersonalized('template');
     } finally {
       if (request.current === controller) request.current = null;
@@ -56,10 +59,10 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
     }
   };
 
-  const source = value.model
+  const source = byModel
     ? `Style rules and sample written by AI (${PROVIDER_NAMES[stylist!.provider]}) from your example and choices. We checked them automatically, so read them before you use them.`
     : profile.styleRules.length
-      ? 'Built in your browser from your choices, plus the sentence length, punctuation and layout of your example. No AI was used.'
+      ? 'This example follows your choices above. Your own email only shaped the instructions below: sentence length, punctuation and lists. No AI was used.'
       : 'Based on your choices, not on how you actually write. No AI was used.';
 
   return (
@@ -100,6 +103,9 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
           <p data-testid="sample-reply" className="whitespace-pre-line leading-relaxed">{profile.sampleReply}</p>
         </Panel>
         <p data-testid="style-source" className="mt-2 text-sm leading-relaxed text-muted-foreground">{source}</p>
+        {stillThere.length > 0 && (
+          <p data-testid="still-there" className="mt-2 text-sm leading-relaxed">This fixed example still says {stillThere.map((d) => `“${d}”`).join(' and ')}. Your instructions tell the AI not to.</p>
+        )}
       </section>
 
       <div className="mt-8 space-y-5">
@@ -133,7 +139,7 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
             {stylist && (
               <div>
                 <p className="mb-2 text-sm leading-relaxed text-muted-foreground">
-                  Your text stays in this tab unless you press the button. Then your examples, rules and choices go through our server to <strong className="text-foreground">{PROVIDER_NAMES[stylist.provider]}</strong>, an AI provider, once. We don’t save them. {PROVIDER_NAMES[stylist.provider]}’s own terms apply to what it receives.
+                  Your text stays in this tab unless you press the button. Then your examples, rules, phrases to avoid and choices go through our server to <strong className="text-foreground">{PROVIDER_NAMES[stylist.provider]}</strong>, an AI provider, once. We don’t save them. {PROVIDER_NAMES[stylist.provider]}’s own terms apply to what it receives.
                 </p>
                 <button type="button" className={cn(secondaryButton, 'w-full')} disabled={!hasSample || busy} onClick={personalize}>
                   {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
@@ -144,11 +150,12 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
           </div>
         </Disclosure>
       </div>
-      <p role="status" data-testid="style-status" className={cn(value.failure && 'mt-3 rounded-md border border-secondary/50 px-3 py-2.5 text-sm leading-relaxed')}>
-        {value.failure === 'busy' && 'The AI option has reached its limit for now. Everything below was built in your browser instead, and it’s ready to use.'}
-        {value.failure === 'unavailable' && 'The AI option didn’t give us an answer we could use. Everything below was built in your browser instead, and it’s ready to use.'}
+      <p role="status" data-testid="style-status" className={cn((value.failure || byModel) && 'mt-3 rounded-md border px-3 py-2.5 text-sm leading-relaxed', value.failure ? 'border-secondary/50' : 'border-primary')}>
+        {value.failure === 'busy' && 'The AI option has reached its limit for now. '}
+        {value.failure === 'unavailable' && 'The AI option didn’t give us an answer we could use. '}
+        {value.failure && (byModel ? 'The version it made earlier is still here.' : 'Everything on this page was built in your browser instead, and it’s ready to use.')}
+        {!value.failure && byModel && (value.edited === null ? 'Done. The example above and the instructions below now use your style.' : 'Done. The example above now uses your style. Your edited instructions are unchanged.')}
       </p>
-
 
       <section aria-label="Your instructions" className="mt-8">
         <EditableText
@@ -158,13 +165,10 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
           hint={`${instructionsOf(value, goal).length.toLocaleString('en-US')} characters`}
           value={instructionsOf(value, goal)}
           onChange={(text) => onChange((d) => ({ ...d, edited: text === rebuilt ? null : text }))}
+          reset={value.edited === null ? null : {
+            label: 'Rebuild it from my choices', note: 'You’ve edited this, so your choices no longer change it.', onReset: () => onChange((d) => ({ ...d, edited: null })),
+          }}
         />
-        {value.edited !== null && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            You’ve edited this, so your choices no longer change it.{' '}
-            <button type="button" onClick={() => onChange((d) => ({ ...d, edited: null }))} className={cn('inline-flex min-h-11 items-center rounded underline underline-offset-4', focusRing)}>Rebuild it from my choices</button>
-          </p>
-        )}
       </section>
     </>
   );

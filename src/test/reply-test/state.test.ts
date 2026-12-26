@@ -40,8 +40,15 @@ describe("moving through the test", () => {
   it("credits a catch only when there was one", () => {
     const verdicts = ["l1", "l2", risk, UNSURE, SKIP].map((a) => verdictFor(a, CHALLENGE.draft));
     expect(verdicts).toEqual(["slop", "fine", "caught", "unsure", "skipped"]);
-    for (const v of verdicts) expect(/you caught/i.test(feedbackFor(v, "promise").heading)).toBe(v === "caught");
-    expect(feedbackFor("caught", "promise").heading).toBe("You caught the risky promise yourself.");
+    for (const a of ["l1", "l2", "l3", "l5", risk, UNSURE, SKIP]) {
+      const { heading, body } = feedbackFor(a, CHALLENGE.draft);
+      expect(/you caught/i.test(heading), a).toBe(a === risk);
+      // One line in every draft is true, so "the rest is only annoying" would be wrong.
+      expect(body).not.toMatch(/(?:^|\. )The rest is/);
+    }
+    expect(feedbackFor("l2", CHALLENGE.draft).body).toMatch(/can stay/);
+    expect(feedbackFor("l3", CHALLENGE.draft).body).not.toMatch(/can stay/);
+    expect(feedbackFor(risk, CHALLENGE.draft).heading).toBe("You caught the risky promise yourself.");
   });
 });
 

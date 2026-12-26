@@ -19,9 +19,9 @@ export const STYLE_PATTERNS: Record<StyleTag, { label: string; example: string; 
     fix: "If you wouldn't say it out loud, don't type it.",
   },
   em_dash_overuse: {
-    label: "Em dash pile-up",
+    label: "Em dash drama",
     example: "“The plan — our plan — is ready.”",
-    fix: "One can be useful. Three is a drum roll.",
+    fix: "Most of them can be a comma or a full stop. Skip the drum roll.",
   },
   forced_structure: {
     label: "Rule of three",

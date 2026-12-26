@@ -21,7 +21,7 @@ export function ImproveBrief({ goal, onGoal }: { goal: GoalId | null; onGoal: (g
       <section aria-labelledby="brief-heading" className="mt-7">
         <h2 id="brief-heading" className="text-lg font-bold">Your brief for the AI</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {outcome ? 'Your choice filled in the highlighted parts.' : 'Two of the five parts are filled in. Your answer decides the rest.'}
+          {outcome ? 'Your choice set the highlighted parts.' : 'Four of the five parts come from what you know. The goal is up to you.'}
         </p>
         <dl data-testid="brief" className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {BRIEF_FIELDS.map((field) => {

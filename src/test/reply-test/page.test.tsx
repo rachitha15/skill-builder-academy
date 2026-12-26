@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 import type { Analytics } from "@/features/reply-test/analytics";
 import { createAnalytics } from "@/features/reply-test/analytics";
-import { CHALLENGE, CHECKS, DEFAULT_CHECK_ID, GOALS, GOAL_IDS, PROMPT_CARD, STYLE_PATTERNS, checkModelProfile, getCheck } from "@/features/reply-test/core";
+import { BRIEF_FIELDS, CHALLENGE, CHECKS, DEFAULT_CHECK_ID, GOALS, GOAL_IDS, PROMPT_CARD, STARTING_BRIEF, STYLE_PATTERNS, checkModelProfile, getCheck } from "@/features/reply-test/core";
 import type { Situation, StyleProfile } from "@/features/reply-test/core";
 import { LoadBoundary } from "@/features/reply-test/LoadBoundary";
 import { ReplyTest } from "@/features/reply-test/ReplyTest";
@@ -63,7 +63,7 @@ describe("the challenge", () => {
   it.each<[string, () => void, RegExp, RegExp]>([
     ["the false promise", () => tap(RISK), /You caught the risky promise yourself/, /You caught the false promise yourself/],
     ["a cliché", () => tap(lineOf(CHALLENGE, "slop").text), /Annoying, yes/, /You went for the annoying line/],
-    ["a true line", () => tap(lineOf(CHALLENGE, "fine").text), /That line is true/, /suspicious of a true line/],
+    ["a true line", () => tap(lineOf(CHALLENGE, "fine").text), /That line is true/, /wasn’t the dangerous one/],
     ["I’m not sure", () => click("I’m not sure"), /It hides well/, /The thing to look for/],
     ["Skip", () => click("Skip"), /Here’s the one to watch/, /The thing to look for/],
   ])("tapping %s reveals everything, and credits only what happened", (name, answer, feedback, learned) => {
@@ -72,7 +72,7 @@ describe("the challenge", () => {
     expect(screen.getByTestId("feedback").textContent).toMatch(feedback);
     expect(document.querySelectorAll('[data-kind="risk"]')).toHaveLength(1);
     expect(document.querySelector('[data-kind="risk"]')!.textContent).toContain(CHALLENGE.draft.risk.explanation);
-    for (const label of ["Not X, but Y", "Em dash pile-up", "Rule of three", "Grand finale"]) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    for (const label of ["Not X, but Y", "Em dash drama", "Rule of three", "Grand finale"]) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(document.activeElement?.contains(screen.getByTestId("feedback"))).toBe(true);
     click("Fix the brief");
     toResult();
@@ -91,6 +91,8 @@ describe("the challenge", () => {
       const changed = [...screen.getByTestId("brief").querySelectorAll("[data-changed]")].map((e) => e.getAttribute("data-field"));
       expect(changed).toEqual(expect.arrayContaining([...GOALS[id].changed]));
       expect(changed).toHaveLength(GOALS[id].changed.length);
+      // Whatever the choice filled in or changed is highlighted, and nothing else.
+      for (const field of BRIEF_FIELDS) expect(changed.includes(field), `${id} ${field}`).toBe(GOALS[id].brief[field] !== STARTING_BRIEF[field]);
       click("See what changes");
       expect(heading()).toBe(GOALS[id].headline);
       expect(screen.getByTestId("improved-reply").textContent).toBe(GOALS[id].reply);
@@ -129,6 +131,8 @@ describe("the challenge", () => {
     }
     click("Back");
     expectUnmarked(CHALLENGE);
+    click(/Just want the prompt/);
+    expect(heading()).toBe("Your email prompt");
   });
 
   it("comes back after a refresh, and starts over cleanly", () => {
@@ -160,7 +164,10 @@ describe("the optional check", () => {
   it("every other job starts unmarked too", () => {
     open();
     for (const check of CHECKS) {
-      fireEvent.change(screen.getByLabelText("Try a different job"), { target: { value: check.id } });
+      if (check.id !== DEFAULT_CHECK_ID) {
+        fireEvent.change(screen.getByLabelText("Try a different job"), { target: { value: check.id } });
+        click("Show this one");
+      }
       expectUnmarked(check);
       click("Skip");
       expect(text()).toContain(check.draft.risk.explanation);
@@ -207,20 +214,21 @@ describe("training the intern", () => {
     addSample();
     expect(text()).toContain("Nothing is sent");
     expect(text()).not.toMatch(/Groq|Anthropic/);
-    expect(screen.getByTestId("style-source").textContent).toMatch(/sentence length.*No AI was used/);
+    expect(screen.getByTestId("style-source").textContent).toMatch(/follows your choices.*sentence length.*No AI was used/);
   });
   it("names the provider first, and sends nothing until the button is pressed", async () => {
     const personalize = vi.fn(async (): Promise<StyleProfile> => PROFILE);
     open(scripted(personalize));
     expect((screen.getByRole("button", { name: "Add an example to use AI" }) as HTMLButtonElement).disabled).toBe(true);
     addSample();
-    expect(text()).toMatch(/go through our server to Groq, an AI provider, once/);
+    expect(text()).toMatch(/examples, rules, phrases to avoid and choices go through our server to Groq, an AI provider, once/);
     expect(personalize).not.toHaveBeenCalled();
     click("Send to Groq and personalize");
     await waitFor(() => expect(screen.getByTestId("style-source").textContent).toMatch(/written by AI \(Groq\)/));
     expect(personalize).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("sample-reply").textContent).toBe(GOOD_OUTPUT.sampleReply);
     expect(instructions()).toContain("Open with the problem.");
+    expect(screen.getByTestId("style-status").textContent).toMatch(/^Done/);
     // A new choice makes the AI's answer out of date.
     fireEvent.click(screen.getByLabelText("Formal"));
     expect(screen.getByTestId("style-source").textContent).toMatch(/No AI was used/);
@@ -249,6 +257,36 @@ describe("training the intern", () => {
     await act(async () => finish(PROFILE));
     expect(screen.getByTestId("style-source").textContent).toMatch(/No AI was used/);
   });
+  it("keeps hand edits when the AI answers, and a good answer when a later press fails", async () => {
+    const personalize = vi.fn(async (): Promise<StyleProfile> => PROFILE);
+    open(scripted(personalize));
+    addSample();
+    fireEvent.change(screen.getByLabelText(/Your standing instructions/), { target: { value: "Mine" } });
+    click("Send to Groq and personalize");
+    await waitFor(() => expect(screen.getByTestId("style-status").textContent).toMatch(/Your edited instructions are unchanged/));
+    expect(instructions()).toBe("Mine");
+    click("Rebuild it from my choices");
+    expect(instructions()).toContain("Open with the problem.");
+    personalize.mockRejectedValueOnce(new StylistError("busy"));
+    click("Send to Groq and personalize");
+    await waitFor(() => expect(screen.getByTestId("style-status").textContent).toMatch(/earlier is still here/));
+    expect(instructions()).toContain("Open with the problem.");
+    // For another goal the AI's example would be wrong.
+    click("Back");
+    click("Back");
+    click("Back");
+    fireEvent.click(screen.getByLabelText(GOALS.acknowledge.label));
+    click("See what changes");
+    click("Take the prompt");
+    click(/Train your AI Intern/);
+    expect(screen.getByTestId("style-source").textContent).toMatch(/No AI was used/);
+  });
+  it("admits when its fixed example uses a phrase you ruled out", () => {
+    open();
+    expect(screen.queryByTestId("still-there")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Phrases you never want/), { target: { value: "update you, synergy" } });
+    expect(screen.getByTestId("still-there").textContent).toMatch(/still says “update you”\./);
+  });
   it("shows typed text as text, and never stores it", () => {
     open();
     addSample();
@@ -261,6 +299,19 @@ describe("training the intern", () => {
 });
 
 describe("the setup guide", () => {
+  it("says when the instructions are only defaults, and shows them", () => {
+    mount();
+    toCard();
+    click(/Use it on your real email/);
+    expect(text()).toMatch(/starter instructions: direct, casual and brief/);
+    expect(text()).toContain("When I ask you to draft an email");
+    click("Pick my style first");
+    fireEvent.click(screen.getByLabelText("Formal"));
+    click("Back");
+    if (heading() === "Your email prompt") click(/Use it on your real email/);
+    expect(text()).not.toMatch(/starter instructions/);
+    expect(screen.getByRole("button", { name: "Copy my standing instructions" })).toBeTruthy();
+  });
   it("covers both tools, links to their own guides and never asks for access", () => {
     mount();
     toCard();

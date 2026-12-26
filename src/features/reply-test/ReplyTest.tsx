@@ -17,7 +17,7 @@ import { newId } from './new-id';
 import type { Answer } from './state-machine';
 import { CARD, SKIP, UNSURE, verdictFor } from './state-machine';
 import type { StyleDraft } from './style-draft';
-import { EMPTY_STYLE, instructionsOf } from './style-draft';
+import { EMPTY_STYLE, instructionsOf, isUntouched } from './style-draft';
 import type { Stylist } from './stylist';
 import { useReplyTest } from './use-reply-test';
 import { useStickyBarClearance } from './use-sticky-bar-clearance';
@@ -38,7 +38,7 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
   const styleGoal = goal ?? 'decide';
 
   // New screen: start at the top and tell screen readers where they are.
-  const view = `${position}:${check.id}`;
+  const view = `${state.startedAt}:${position}:${check.id}`;
   const previous = useRef(view);
   useEffect(() => {
     if (previous.current === view) return;
@@ -108,13 +108,13 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
               situation={CHALLENGE}
               answer={answer}
               onAnswer={test.answer}
-              feedback={answer === null ? null : feedbackFor(verdictFor(answer, CHALLENGE.draft), CHALLENGE.draft.risk.noun)}
+              feedback={answer === null ? null : feedbackFor(answer, CHALLENGE.draft)}
             />
           </>
         )}
         {screen === 'brief' && <ImproveBrief goal={goal} onGoal={test.chooseGoal} />}
         {screen === 'result' && goal && answer !== null && <Consequence goal={goal} verdict={verdictFor(answer, CHALLENGE.draft)} />}
-        {screen === 'card' && <PromptCard goal={goal} value={prompt} onChange={setPrompt} target={promptBox} onOpen={test.open} />}
+        {screen === 'card' && <PromptCard goal={goal} finished={goal !== null && !state.skippedToCard} value={prompt} onChange={setPrompt} target={promptBox} onOpen={test.open} />}
         {screen === 'style' && (
           <TrainIntern
             value={style}
@@ -128,10 +128,10 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
         )}
         {screen === 'check' && <BlindCheck id={check.id} answer={check.answer} onAnswer={test.answerCheck} onPick={test.pickCheck} />}
         {screen === 'setup' && (
-          <SetupGuide instructions={instructionsOf(style, styleGoal)} onCopied={() => analytics.track('workflow_copied')} onOpenStyle={() => test.open('style')} />
+          <SetupGuide instructions={instructionsOf(style, styleGoal)} starter={isUntouched(style)} onCopied={() => analytics.track('workflow_copied')} onOpenStyle={() => test.open('style')} />
         )}
 
-        {(screen === 'spot' || screen === 'brief') && !state.skippedToCard && (
+        {(screen === 'spot' || screen === 'brief') && (
           <button type="button" onClick={test.skipToCard} className={cn('mt-6 inline-flex min-h-11 items-center rounded text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>
             Just want the prompt? Go straight to it
           </button>

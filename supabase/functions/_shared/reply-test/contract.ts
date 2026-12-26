@@ -51,6 +51,8 @@ export interface DraftLine {
   patterns: StyleTag[];
   /** Shown beside the line once the learner has answered. */
   note?: string;
+  /** For someone who picked this line, when the usual words for its kind don't fit. */
+  ifPicked?: { heading: string; body: string };
 }
 /** The unmarked email, plus everything needed to explain it afterwards. */
 export interface Draft {

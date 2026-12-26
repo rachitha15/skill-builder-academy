@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { WORKFLOW_PROMPT } from '../core';
-import { ChoiceCard, CopyButton, Panel, ScreenHeading, focusRing } from './ui';
+import { ChoiceCard, CopyButton, Disclosure, Panel, ScreenHeading, focusRing } from './ui';
 
 type Tool = 'chatgpt' | 'claude';
 
@@ -13,7 +13,7 @@ const Guide = ({ href, children }: { href: string; children: ReactNode }) => (
   </a>
 );
 
-export function SetupGuide({ instructions, onCopied, onOpenStyle }: { instructions: string; onCopied: () => void; onOpenStyle: () => void }) {
+export function SetupGuide({ instructions, starter, onCopied, onOpenStyle }: { instructions: string; starter: boolean; onCopied: () => void; onOpenStyle: () => void }) {
   const [tool, setTool] = useState<Tool>('chatgpt');
   const saved = useRef<HTMLParagraphElement>(null);
   const workflow = useRef<HTMLParagraphElement>(null);
@@ -37,9 +37,15 @@ export function SetupGuide({ instructions, onCopied, onOpenStyle }: { instructio
               ? 'Open Settings, then Personalization, and paste them into Custom instructions. To keep them to work only, use a project’s instructions instead.'
               : 'Open Settings, find your account’s Instructions, and paste them there. To keep them to work only, use a project’s instructions instead.'}
           </p>
-          <p ref={saved} className="sr-only whitespace-pre-line">{instructions}</p>
-          <CopyButton className="mt-3" text={instructions} target={saved} label="Copy my standing instructions" />
-          <button type="button" onClick={onOpenStyle} className={cn('mt-1 inline-flex min-h-11 items-center rounded text-left text-sm underline underline-offset-4', focusRing)}>See or change them first</button>
+          <p className="mt-2">
+            They do the same job as your prompt, but you save them once. After that, you only give the five fields.
+            {starter && ' You haven’t picked a style yet, so these are starter instructions: direct, casual and brief.'}
+          </p>
+          <div className="mt-3">
+            <Disclosure summary="Read them first"><p ref={saved} className="whitespace-pre-line text-sm leading-relaxed">{instructions}</p></Disclosure>
+          </div>
+          <CopyButton className="mt-3" text={instructions} target={saved} label={starter ? 'Copy the starter instructions' : 'Copy my standing instructions'} />
+          <button type="button" onClick={onOpenStyle} className={cn('mt-1 inline-flex min-h-11 items-center rounded text-left text-sm underline underline-offset-4', focusRing)}>{starter ? 'Pick my style first' : 'Change my style'}</button>
           <br />
           {chatgpt
             ? <Guide href="https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions">ChatGPT’s guide to custom instructions</Guide>

@@ -96,15 +96,19 @@ export function CopyButton({ text, target, label, onCopied, primary, className }
 }
 
 /** A text box as tall as its text, so nothing hides inside a second scroll area. */
-export const EditableText = forwardRef<HTMLTextAreaElement, { value: string; onChange: (value: string) => void; label: string; hint?: string; id: string }>(
-  function EditableText({ value, onChange, label, hint, id }, ref) {
+export const EditableText = forwardRef<HTMLTextAreaElement, { value: string; onChange: (value: string) => void; label: string; hint?: string; id: string; reset?: { label: string; note?: string; onReset: () => void } | null }>(
+  function EditableText({ value, onChange, label, hint, id, reset }, ref) {
+    const name = useRef<HTMLLabelElement>(null);
     const box = useRef<HTMLTextAreaElement | null>(null);
     useLayoutEffect(() => {
       const fit = () => {
         const el = box.current;
         if (!el) return;
+        // Measuring shrinks the page for a moment, which can move the scroll position.
+        const { scrollY } = window;
         el.style.height = 'auto';
         el.style.height = `${el.scrollHeight + 2}px`;
+        if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
       };
       fit();
       window.addEventListener('resize', fit);
@@ -112,7 +116,7 @@ export const EditableText = forwardRef<HTMLTextAreaElement, { value: string; onC
     }, [value]);
     return (
       <div>
-        <label htmlFor={id} className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
+        <label ref={name} htmlFor={id} tabIndex={-1} className="mb-1.5 flex outline-none flex-wrap items-baseline justify-between gap-x-3 font-semibold">
           {label} {hint && <span className="text-sm font-normal text-muted-foreground">{hint}</span>}
         </label>
         <textarea
@@ -127,6 +131,22 @@ export const EditableText = forwardRef<HTMLTextAreaElement, { value: string; onC
           spellCheck={false}
           className={cn('block w-full resize-none overflow-hidden rounded-lg border border-foreground/25 bg-card p-4 text-base leading-relaxed text-foreground', focusRing)}
         />
+        {reset && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {reset.note}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                reset.onReset();
+                // This button is about to go, so keep the keyboard's place without opening a phone's.
+                name.current?.focus({ preventScroll: true });
+              }}
+              className={cn('inline-flex min-h-11 items-center rounded underline underline-offset-4', focusRing)}
+            >
+              {reset.label}
+            </button>
+          </p>
+        )}
       </div>
     );
   },

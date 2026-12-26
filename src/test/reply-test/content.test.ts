@@ -29,6 +29,15 @@ describe("every situation", () => {
     expect(s.facts.some((f) => f.kind === "unknown")).toBe(true);
   });
 
+  it("the risky line isn't always in the same place", () => {
+    const places = CHECKS.map((c) => c.draft.lines.findIndex((l) => l.kind === "risk"));
+    for (const place of [0, 1, 2, 3]) expect(places.filter((p) => p === place).length, `line ${place + 1}`).toBeLessThanOrEqual(5);
+    expect(new Set(places).size).toBe(4);
+    expect(places[0]).not.toBe(CHALLENGE.draft.lines.findIndex((l) => l.kind === "risk"));
+  });
+  it("shows a real run of em dashes somewhere", () => {
+    expect(CHECKS.some((c) => c.draft.lines.some((l) => (l.text.match(/—/g) ?? []).length >= 3))).toBe(true);
+  });
   it("covers all eight habits, and every role", () => {
     expect(new Set(ALL.flatMap(patternsOf))).toEqual(new Set<StyleTag>(STYLE_TAGS));
     expect(new Set(CHECKS.map((c) => c.roleId))).toEqual(new Set(ROLE_IDS));
@@ -73,7 +82,9 @@ describe("the main challenge", () => {
     for (const tag of STYLE_TAGS.filter((t) => t !== "forced_structure")) expect(hasPattern(tag, text)).toBe(false);
     expect(g.changed).toContain("goal");
     // What the learner gave can't be credited to the AI.
-    expect(g.credit.ai).not.toMatch(/10 AM|don't match|three sections are ready/i);
+    expect(g.credit.ai).not.toMatch(/10 AM|don't match|three sections are ready|partial|suggested|part of the report|found|worked out/i);
+    expect(`${g.credit.you} ${g.headline}`).not.toMatch(/the risk\b|AI found/i);
+    for (const field of ["constraints", "voice"] as const) expect(g.brief[field].startsWith(STARTING_BRIEF[field]!)).toBe(true);
     expect(g.brief.recipient).toBe(STARTING_BRIEF.recipient);
     expect(g.brief.context).toBe(STARTING_BRIEF.context);
     expect(Object.values(g.brief).every(Boolean)).toBe(true);

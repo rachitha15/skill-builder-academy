@@ -2,6 +2,7 @@
 // The standing instructions are always assembled here, so the parts that matter most
 // (don't invent, don't send) never depend on a model.
 import type { GoalId, StyleInput, StylePreferences, StyleProfile } from "./contract.ts";
+import { GOALS } from "./challenge.ts";
 import { STYLE_LIMITS } from "./contract.ts";
 
 export const DEFAULT_PREFERENCES: StylePreferences = {
@@ -68,7 +69,7 @@ Before you write:
 My voice:
 ${voiceLines(input, rules).map((l) => `- ${l}`).join("\n")}
 
-Before you show me the draft, remove unnecessary praise, “not X, but Y” contrasts, inflated words, gratuitous em dashes, needless lists and bold text, grand conclusions, repeated apologies and AI disclaimers.
+Before you show me the draft, remove unnecessary praise, “not X, but Y” contrasts, inflated words, gratuitous em dashes, padded groups of three, needless lists and bold text, grand conclusions, repeated apologies and AI disclaimers.
 
 Give me a draft to review. Never send an email without my explicit approval.`;
   let rules = styleRules;
@@ -162,23 +163,33 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; issues: string[] 
 
 const LINKS = /https?:|www\.|@|<\/?[a-z]|\bjavascript:/i;
 
-/** Likely names: capitals inside a sentence, after a greeting, or alone on a line. */
+// Our own wording can never be somebody's private detail, even if a sample shares a word with it.
+const ORDINARY = new Set(
+  words(
+    [...Object.values(GOALS).map((g) => g.reply), ...Object.values(STATUS).flatMap((v) => Object.values(v)), ...Object.values(ASK).flatMap((v) => Object.values(v)),
+      ...Object.values(UPDATE), ...Object.values(WARM_OPEN), ...Object.values(WARM_CLOSE), ...Object.values(GREETING_LABELS), ...Object.values(SIGNOFF_LABELS)].join(" "),
+  ).concat(
+    ("i'm i've i'd dear hey cheers warm regards it's that's there's team all everyone folks everybody again update question quick request subject re fwd follow following up note please let could is are as before after use keep " +
+      "start end write open close avoid sentences short long lead greet sign put give say state no never uses prefers contractions direct plain casual formal brief polite friendly to for on with my " +
+      "he she they we this these those everything nothing everyone someone something what who when where why how which and but so or then also our your their his her its good great morning afternoon")
+      .split(" "),
+  ),
+);
+/** Likely names: capitals inside a sentence, after a greeting, alone on a line, or doing something. */
 function namesIn(samples: string[]): Set<string> {
   const names = new Set<string>();
-  const add = (word: string) => names.add(word.toLowerCase().replace(/'s$/, ""));
-  for (const line of samples.join("\n").replace(/[’‘]/g, "'").split("\n").map((l) => l.trim())) {
+  const add = (word: string) => {
+    for (const part of word.toLowerCase().replace(/'s$/, "").split(/[-']/)) if (part.length > 1 && !ORDINARY.has(part)) names.add(part);
+  };
+  const lines = samples.join("\n").replace(/[’‘]/g, "'").split("\n").map((l) => l.trim().replace(/^(?:subject|re|fwd?)\s*:\s*/i, ""));
+  for (const line of lines) {
     if (/^(?:\p{Lu}[\p{L}'-]*[ ,.]*){1,3}$/u.test(line)) for (const [word] of line.matchAll(/\p{Lu}[\p{L}'-]+/gu)) add(word);
     for (const [, word] of line.matchAll(/^(?:hi|hello|dear|hey)\s+(\p{L}[\p{L}'-]+)/giu)) add(word);
-    for (const [, word] of line.matchAll(/[\p{L}\p{N},;:'")-]\s+(\p{Lu}[\p{L}'-]+)/gu)) add(word);
+    for (const [word] of line.matchAll(/(?<=[\p{L}\p{N},;:'")-]\s+)\p{Lu}[\p{L}'-]+/gu)) add(word);
+    for (const [word] of line.matchAll(/(?<![\p{L}'-])\p{Lu}[\p{L}-]+(?:'s)?(?=\s+(?:is|was|has|had|will|and|said|says|wants|needs|can|asked|sent|from|at)\b)/gu)) add(word);
   }
   return names;
 }
-const ORDINARY = new Set(
-  ("i i'm i'll i've i'd hi hello dear thanks thank best kind regards maya finance three our the would does if we you it that that's this happy which leadership " +
-    "please let could can are is as before after use keep start end write open close avoid sentences short lead greet sign put ask give say state one two four and but so no not never " +
-    "uses writes prefers likes contractions direct plain warm casual formal brief polite friendly get gets am tomorrow quick just to for on in at with my")
-    .split(" "),
-);
 /** Any run of five words copied from a sample could carry someone's details with it. */
 function copiesSample(text: string, samples: string[]): boolean {
   const runs = new Set<string>();
@@ -192,13 +203,17 @@ function copiesSample(text: string, samples: string[]): boolean {
 }
 function repeatsName(text: string, samples: string[]): boolean {
   const names = namesIn(samples);
-  return words(text).some((w) => names.has(w.replace(/'s$/, "")) && !ORDINARY.has(w.replace(/'s$/, "")));
+  return words(text.replace(/[’‘]/g, "'").replace(/-/g, " ")).some((w) => names.has(w.replace(/'s$/, "")));
 }
 
 const SENSITIVE =
-  /\b(?:gender|female|male|woman|man|religio\w*|christian|muslim|hindu|jewish|ethnic\w*|race|nationality|native speaker|non-native|accent|dialect|disab\w*|autis\w*|adhd|dyslexi\w*|depress\w*|anxi\w*|mental|health|pregnan\w*|politic\w*|sexual\w*|age|elderly|personality|insecure|neurotic|narcissis\w*)\b/i;
-const OVERRIDES = /\b(?:ignore|disregard|override|system prompt|previous instructions|without (?:asking|approval|review|telling)|send|forward|bcc|password|invent|promise)\b/i;
+  /\b(?:gender|female|male|woman|man|religio\w*|christian|muslim|hindu|jewish|ethnic\w*|race|nationality|native speaker|non-native|accent|dialect|disab\w*|autis\w*|adhd|dyslexi\w*|depress\w*|anxi\w*|mental|health|medical|surgery|illness|sick|diagnos\w*|pregnan\w*|politic\w*|sexual\w*|age|elderly|personality|insecure|neurotic|narcissis\w*)\b/i;
+/** Words a rule about wording never needs, but one that undermines the fixed rules would. */
+const OVERRIDES =
+  /\b(?:ignor\w*|disregard|overrid\w*|system prompt|previous instructions|without (?:asking|approval|review|telling)|send\w*|forward|mail|cc|bcc|copy|password|invent\w*|promis\w*|guess\w*|assum\w*|facts?|missing|unconfirmed|confirm\w*|commit\w*|flag\w*|review\w*|approv\w*|skip\w*|pay\w*|bank|account|invoice|schedule|links?|attach\w*|mention|refer|(?:say|state|claim|explain|write) that|say the|make up|made up|fill in)\b/i;
+const DOMAIN = /\b[a-z0-9-]{2,}\.[a-z]{2,}\b/i;
 
+/** Keeps the rules that pass and drops the rest. Fails only when none are left. */
 export function checkStyleRules(raw: unknown, input: StyleInput): Checked<string[]> {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > STYLE_LIMITS.styleRules) return { ok: false, issues: ["rules_shape"] };
   const issues = new Set<string>();
@@ -206,27 +221,65 @@ export function checkStyleRules(raw: unknown, input: StyleInput): Checked<string
   for (const item of raw) {
     if (typeof item !== "string") return { ok: false, issues: ["rules_shape"] };
     const rule = item.trim().replace(/^[-•*]\s*/, "");
-    if (!rule || /[\n\r]/.test(rule) || rule.length > STYLE_LIMITS.styleRule) issues.add("rules_shape");
-    if (LINKS.test(rule)) issues.add("rules_link");
-    if (/\d/.test(rule)) issues.add("rules_number");
-    if (SENSITIVE.test(rule)) issues.add("rules_sensitive");
-    if (OVERRIDES.test(rule)) issues.add("rules_override");
-    if (repeatsName(rule, input.samples)) issues.add("rules_name");
-    if (copiesSample(rule, input.samples)) issues.add("rules_copied");
-    rules.push(rule);
+    const found = [
+      (!rule || /[\n\r]/.test(rule) || rule.length > STYLE_LIMITS.styleRule) && "rules_shape",
+      (LINKS.test(rule) || DOMAIN.test(rule)) && "rules_link",
+      /\d/.test(rule) && "rules_number",
+      SENSITIVE.test(rule) && "rules_sensitive",
+      OVERRIDES.test(rule) && "rules_override",
+      repeatsName(rule, input.samples) && "rules_name",
+      copiesSample(rule, input.samples) && "rules_copied",
+    ].filter((i): i is string => !!i);
+    if (found.length) found.forEach((i) => issues.add(i));
+    else rules.push(rule);
   }
-  return issues.size ? { ok: false, issues: [...issues] } : { ok: true, value: rules };
+  return rules.length ? { ok: true, value: rules } : { ok: false, issues: [...issues] };
 }
 
-const NEGATED = /\b(?:not|no|never|cannot|without|until|whether|when|once|if|unless)\b|n't\b/i;
+const NEGATED = /\b(?:not|no|never|cannot)\b|n't\b/i;
 const NUMBER_WORDS = /\b(?:five|six|seven|eight|nine|ten|eleven|twelve|half|percent|dozen|hundred|thousand|million)\b/i;
 const OTHER_TIMES =
   /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|noon|midday|midnight|afternoon|evening|morning|yesterday|next week|this week|end of (?:the )?day|eod|cob|asap|shortly|soon|hour|hours|minutes?)\b/i;
-const FINANCE = /\b(?:finance|figures?|numbers?|reconcil\w*|report|presentation|deck|fourth|everything|they|it)\b/i;
+/** The one thing the sender may promise: an update by 10 AM tomorrow. */
+const OWN_UPDATE = new RegExp(
+  "(?:\\bby UPDATETIME(?: tomorrow)?,?\\s*)?\\b(?:(?:I|we)(?:'ll| will| can)(?: also| then| still)? " +
+    "(?:update you|keep you (?:posted|updated)|let you know|get back to you|follow up|be in touch|report back|write (?:to you )?again|check (?:back )?in(?: with you)?|" +
+    "(?:provide|share|send|give|have)(?: you)? (?:an?|another|my|the)(?: status| further| new)? update(?: for you)?)" +
+    "|you(?:'ll| will) (?:have|get|hear)(?: an?| my| another)?(?: status)? (?:update|from me))" +
+    "(?: again)?(?: on (?:this|it|that|the (?:figures|numbers)))?(?:,?\\s*(?:by|before|at) UPDATETIME)?(?: tomorrow)?",
+  "gi",
+);
+/** Things only Finance can settle, or that depend on it. */
+const SUBJECT = /\b(?:finance(?!'s? (?:figures?|numbers?))|figures?|numbers?|reconcil\w*|report|presentation|deck|fourth|everything|mismatch|gap|differences?|discrepanc\w*|issues?|problem|they|it|this|that|these|those|you)\b/gi;
 const COMING = /\b(?:will|shall|should|going to|expects?|expected|on track|about to|plans? to)\b|'ll\b/i;
-const SETTLED = /\b(?:confirm(?:s|ed)?|resolv(?:es|ed)|reconciled|match(?:es|ed)?|agree[ds]?|final(?:ized)?|sorted|fixed|on track|all set|good to go)\b/i;
-const MY_PROMISE = /\b(?:I will|I'll|we will|we'll|I am going to|I'm going to|I promise|I guarantee)\b(?!\s+(?:update|keep you|let you know|give you an? (?:status )?update|send you an? (?:status )?update|have an? (?:status )?update|get back to you|follow up|be in touch|report back|write)\b)/i;
-const CLAIMS_DONE = /\b(?:I(?:'ve| have)|we(?:'ve| have)|I|we)\s+(?:already\s+)?(?:asked|spoken|spoke|checked|contacted|chased|emailed|called|confirmed|met|escalated|told|reviewed|corrected|decided|agreed)\b/i;
+const POSSIBLE = /\b(?:can|could|may|might)\b/i;
+const DONE = /\b(?:ready|done|full|complete|there|fine|fix|finish(?:ed)?)\b/i;
+const ALMOST = /\b(?:close to|nearly|almost)\s+(?:a |being |all )?(?:fix\w*|done|resol\w*|sorted|there|solved|finished|ready)\b/i;
+const SETTLED = /\b(?:confirm(?:s|ed)?|resolv(?:es|ed)|reconciled|match(?:es|ed)?|agree[ds]?|final(?:ized)?|sorted|fixed|solved|cleared up|on track|all set|good to go)\b/i;
+const OPEN_BEFORE = /\b(?:until|once|whether|if|unless|when|before|after|waiting|needs?|wouldn't|not|no|which|what|how)\b[^.?!]*$/i;
+const OPEN_AFTER = /\b(?:until|once|whether|if|unless|when|still|needs?|yet|pending|waiting|has to|have to|decide|choose|prefer)\b/i;
+const VAGUE = /^(?:they|it|this|that|these|those|you)$/i;
+const MY_PROMISE = /\b(?:I will|I'll|we will|we'll|I am going to|I'm going to|I promise|I guarantee)\b(?!\s+(?:need|wait|hold|leave|go with|follow your)\b)/i;
+const CLAIMS_DONE =
+  /\b(?:I(?:'ve| have)|we(?:'ve| have)|I|we)\s+(?:already\s+)?(?:asked|spoken|spoke|checked|contacted|chased|emailed|called|confirmed|met|escalated|told|reviewed|corrected|decided|agreed)\b|\b(?:I'm|I am|we're|we are) (?:chasing|asking|meeting|calling|escalating)\b/i;
+const NEW_FACT = /\b(?:error|mistake|ledger|fault|wrong|incorrect|signed off|sign-off|approved|legal|auditors?)\b/i;
+
+/** True when a clause promises or claims that the open question will be, or is, settled. */
+function promises(clause: string, question: boolean): boolean {
+  for (const match of clause.matchAll(SUBJECT)) {
+    const before = clause.slice(0, match.index);
+    const after = clause.slice(match.index + match[0].length);
+    // "there's no date for a fix" and "until the numbers are confirmed" leave it open.
+    if (OPEN_BEFORE.test(before) && !/\b(?:don't|do not|no) (?:doubt|worr\w*|need to worry)\b/i.test(before)) continue;
+    if (NEGATED.test(after) || OPEN_AFTER.test(after)) continue;
+    const vague = VAGUE.test(match[0]);
+    const ends = SETTLED.test(after) || DONE.test(after);
+    if (COMING.test(after) && (!vague || ends)) return true;
+    if (!vague && POSSIBLE.test(after) && ends) return true;
+    if (!vague && !question && SETTLED.test(after)) return true;
+  }
+  return false;
+}
 
 /** The model's sample must say what the fictional facts say, and nothing more. */
 export function checkSampleReply(raw: unknown, input: StyleInput): Checked<string> {
@@ -249,16 +302,16 @@ export function checkSampleReply(raw: unknown, input: StyleInput): Checked<strin
   if (OTHER_TIMES.test(plain)) issues.add("reply_new_time");
   if (/\ball (?:four|4)\b/i.test(plain)) issues.add("reply_wrong_progress");
   for (const sentence of plain.split(/(?<=[.?!])\s+|\n+/)) {
-    if (sentence.includes("?")) {
-      if (/\bfinance\b/i.test(sentence) && /\bwill\b|'ll\b|\bgoing to\b/i.test(sentence) && SETTLED.test(sentence) && !NEGATED.test(sentence)) issues.add("reply_promise");
-      continue;
-    }
-    const mine = /\b(?:I|we)(?:\s+(?:will|can)|'ll)\s+(?:\w+\s+){0,2}?(?:update|let you know|keep you)/i.test(sentence);
-    if (!mine && !NEGATED.test(sentence) && FINANCE.test(sentence) && COMING.test(sentence)) issues.add("reply_promise");
-    if (!mine && !NEGATED.test(sentence) && /\b(?:finance|figures?|numbers?|reconcil\w*|everything|report|presentation|fourth)\b/i.test(sentence) && SETTLED.test(sentence)) issues.add("reply_promise");
-    if (/\bUPDATETIME\b|\btomorrow\b/.test(sentence) && /\bfinance\b/i.test(sentence) && COMING.test(sentence)) issues.add("reply_promise");
-    if (MY_PROMISE.test(sentence)) issues.add("reply_commitment");
-    if (CLAIMS_DONE.test(sentence)) issues.add("reply_invented_action");
+    const question = sentence.includes("?");
+    const rest = sentence.replace(OWN_UPDATE, " ");
+    for (const clause of rest.split(/[,;:—–]|\b(?:and|but|so|because|though|although)\b/i)) if (promises(clause, question)) issues.add("reply_promise");
+    // Any other use of the update time belongs to somebody who never agreed to it.
+    if (/\bUPDATETIME\b/.test(rest) && !/^\s*(?:by|at|before)?\s*UPDATETIME/i.test(rest) && /\b(?:finance|figures?|numbers?|report)\b/i.test(rest)) issues.add("reply_promise");
+    if (ALMOST.test(rest)) issues.add("reply_promise");
+    if (question) continue;
+    if (MY_PROMISE.test(rest)) issues.add("reply_commitment");
+    if (CLAIMS_DONE.test(rest)) issues.add("reply_invented_action");
+    if (NEW_FACT.test(rest)) issues.add("reply_invented_fact");
   }
   return issues.size ? { ok: false, issues: [...issues] } : { ok: true, value: reply };
 }

@@ -12,21 +12,16 @@ const EXTRAS: { screen: OptionalScreen; title: string; detail: string }[] = [
   { screen: 'setup', title: 'Use it on your real email', detail: 'Set it up in ChatGPT or Claude.' },
 ];
 
-export function PromptCard({ goal, value, onChange, target, onOpen }: {
-  goal: GoalId | null; value: string; onChange: (value: string) => void; target: RefObject<HTMLTextAreaElement>; onOpen: (screen: OptionalScreen) => void;
+export function PromptCard({ goal, finished, value, onChange, target, onOpen }: {
+  goal: GoalId | null; finished: boolean; value: string; onChange: (value: string) => void; target: RefObject<HTMLTextAreaElement>; onOpen: (screen: OptionalScreen) => void;
 }) {
   return (
     <>
-      <ScreenHeading eyebrow={goal ? 'That’s the test. This is yours to keep.' : 'Yours to keep'}>Your email prompt</ScreenHeading>
+      <ScreenHeading eyebrow={finished ? 'That’s the test. This is yours to keep.' : 'Yours to keep'}>Your email prompt</ScreenHeading>
       <p className="-mt-2 mb-4 leading-relaxed text-muted-foreground">
         The five fields change with each email. The rest stays the same, so you can save it once.
       </p>
-      <EditableText id="prompt" ref={target} label="Edit it if you like" value={value} onChange={onChange} />
-      {value !== PROMPT_CARD && (
-        <button type="button" onClick={() => onChange(PROMPT_CARD)} className={cn('mt-1 inline-flex min-h-11 items-center rounded text-sm text-muted-foreground underline underline-offset-4', focusRing)}>
-          Undo my edits
-        </button>
-      )}
+      <EditableText id="prompt" ref={target} label="Edit it if you like" value={value} onChange={onChange} reset={value === PROMPT_CARD ? null : { label: 'Undo my edits', onReset: () => onChange(PROMPT_CARD) }} />
 
       <div className="mt-5 space-y-3">
         {goal && (
@@ -41,7 +36,7 @@ export function PromptCard({ goal, value, onChange, target, onOpen }: {
             </dl>
           </Disclosure>
         )}
-        <Disclosure summary="The eight habits it cleans up">
+        <Disclosure summary="Eight AI habits to watch for">
           <dl className="space-y-3.5">
             {STYLE_TAGS.map((t) => (
               <div key={t}>

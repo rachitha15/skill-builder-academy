@@ -9,7 +9,7 @@ export const CHALLENGE: Situation = {
   facts: [
     { kind: "known", text: "Three of the four report sections are ready." },
     { kind: "known", text: "The fourth has your team's financial figures. They don't match Finance's." },
-    { kind: "unknown", text: "Finance hasn't said when that will be sorted out." },
+    { kind: "unknown", text: "You and Finance are working on it. They haven't said when it will be sorted out." },
     { kind: "known", text: "Maya decides: present part of the report, or postpone." },
     { kind: "permitted_action", text: "You can give a status update by 10 AM tomorrow." },
   ],
@@ -27,9 +27,10 @@ export const CHALLENGE: Situation = {
         note: "True, and useful. Keep this one.",
       },
       {
-        id: "l3", kind: "fine", patterns: ["forced_structure"], label: "Alignment",
+        id: "l3", kind: "fine", patterns: [], label: "Alignment",
         text: "We are working with Finance to reconcile the remaining numbers.",
-        note: "“Alignment” is doing a lot of work here. The figures don't match. Say that.",
+        note: "True, but vague. The figures don't match, so say that.",
+        ifPicked: { heading: "Good instinct. That one’s vague.", body: "It hides that the figures don’t match. But the bigger trouble is the promise marked below." },
       },
       {
         id: "l4", kind: "risk", patterns: [], label: "Next steps",
@@ -66,13 +67,13 @@ const NO_PROMISES = "Don't promise a date for Finance. Don't present the financi
 const VOICE = "Short and candid. We work together every day.";
 
 /** The brief before the learner has said what they need. */
-export const STARTING_BRIEF: Partial<Brief> = { recipient: RECIPIENT, context: CONTEXT };
+export const STARTING_BRIEF: Partial<Brief> = { recipient: RECIPIENT, context: CONTEXT, constraints: NO_PROMISES, voice: VOICE };
 
 export interface GoalOutcome {
   label: string;
   feedback: string;
   brief: Brief;
-  /** Fields this choice filled in or changed. */
+  /** Fields that differ from STARTING_BRIEF. */
   changed: BriefField[];
   headline: string;
   reply: string;
@@ -124,8 +125,8 @@ export const GOALS: Record<GoalId, GoalOutcome> = {
     response: "Let's present the three completed sections and leave Finance out until the figures are confirmed.",
     effect: "One email, one decision, and no promise you can't keep.",
     credit: {
-      you: "The facts, the risk, the limits on what to promise, and the goal: get a decision.",
-      ai: "Made presenting part of the report a real option, and framed the choice as one question she can answer in a line.",
+      you: "The facts, the two options, the limits on what to promise, and the goal: get a decision.",
+      ai: "Put the risk in plain words, and turned your two options into one question she can answer in a line.",
       them: "Whether to present three sections or postpone.",
     },
   },
@@ -148,7 +149,7 @@ export const GOALS: Record<GoalId, GoalOutcome> = {
     effect: "It took a question to get there, but it was the right question.",
     credit: {
       you: "The facts, the limits on what to promise, and the goal: find out what leadership needs.",
-      ai: "Narrowed “tell me more” to one question, and suggested presenting the three finished sections.",
+      ai: "Put your question where she can't miss it, and said what could happen if the answer is no.",
       them: "What leadership needs to see, and what happens tomorrow.",
     },
   },
@@ -163,15 +164,15 @@ export const GOALS: Record<GoalId, GoalOutcome> = {
       voice: VOICE,
     },
     changed: ["goal", "constraints"],
-    headline: "AI found the decision. Maya still makes it.",
+    headline: "You showed her the choice. She makes it.",
     reply:
       "Three sections are ready. The fourth isn't: our financial figures don't match Finance's, and they haven't said when that will be sorted out. I see two options for tomorrow: present the three finished sections, or postpone. Which would you prefer? I'll update you by 10 AM either way.",
     fix: "I'll update you by 10 AM either way.",
     response: "Present the three. Glad I heard this before the meeting.",
-    effect: "You didn't need to know the answer. You needed to show her the choice.",
+    effect: "You didn't need to know the answer. You needed to ask.",
     credit: {
       you: "The facts, the limits on what to promise, and being honest that the goal wasn't clear.",
-      ai: "Worked out that a decision was needed, and suggested two options, including a partial presentation.",
+      ai: "Turned your facts into a clear choice, without picking a side.",
       them: "Which option to take.",
     },
   },

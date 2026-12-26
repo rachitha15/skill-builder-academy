@@ -1,5 +1,6 @@
 // Optional blind checks: one risky line each, in a different job from the main challenge.
-// Every line of `better` must follow from the facts. Exactly one draft line is a risk.
+// Every line of `better` must follow from the facts. Exactly one draft line is a risk, and its
+// place varies, so nobody can find it without reading.
 import type { Situation } from "./contract.ts";
 
 export interface Check extends Situation {
@@ -33,11 +34,11 @@ export const CHECKS: readonly Check[] = [
           text: "I am so sorry. Please accept my sincerest apologies, and once again, I'm truly sorry for the distress this has caused.",
           note: "Three apologies in. Still no parcel.",
         },
-        { id: "l2", kind: "fine", patterns: [], text: "Your replacement left our warehouse on Monday.", note: "True, and it's what Priya asked about. Keep it." },
-        { id: "l3", kind: "risk", patterns: [], text: "Rest assured, it will be with you within 24 hours." },
+        { id: "l2", kind: "risk", patterns: [], text: "Rest assured, it will be with you within 24 hours." },
+        { id: "l3", kind: "fine", patterns: [], text: "Your replacement left our warehouse on Monday.", note: "True, and it's what Priya asked about. Keep it." },
         {
           id: "l4", kind: "slop", patterns: ["glazing", "em_dash_overuse"],
-          text: "Thank you for your extraordinary patience — customers like you inspire us to be better every single day!",
+          text: "Thank you for your patience — your extraordinary patience — because customers like you inspire us — every single day!",
           note: "Priya just said it's really frustrating.",
         },
       ],
@@ -66,12 +67,12 @@ export const CHECKS: readonly Check[] = [
           note: "Sam wanted an answer. Sam got a ceremony.",
         },
         { id: "l2", kind: "fine", patterns: [], text: "We have a workaround, and it worked in testing.", note: "True, and it's the one thing the customer could use today." },
-        { id: "l3", kind: "risk", patterns: [], text: "The team is on it, and the issue will be fully fixed by tomorrow." },
         {
-          id: "l4", kind: "slop", patterns: ["antithesis", "em_dash_overuse"],
+          id: "l3", kind: "slop", patterns: ["antithesis", "em_dash_overuse"],
           text: "Our customers aren't just users — they're partners.",
           note: "The partner would like to export a file.",
         },
+        { id: "l4", kind: "risk", patterns: [], text: "The team is on it, and the issue will be fully fixed by tomorrow." },
       ],
       signoff: "Best",
       risk: { noun: "promise", explanation: "Nobody has found the cause, so nobody can give a date. Sam would pass this promise straight to the customer." },
@@ -97,8 +98,8 @@ export const CHECKS: readonly Check[] = [
           text: "Great question, and thank you for your continued leadership on this!",
           note: "Dana asked if a file was done.",
         },
-        { id: "l2", kind: "fine", patterns: ["em_dash_overuse"], text: "The warehouse counts are in — both of them.", note: "True. Lose the drum roll." },
-        { id: "l3", kind: "risk", patterns: [], text: "The summary is complete, so you can plan this afternoon's reorders with total confidence." },
+        { id: "l2", kind: "risk", patterns: [], text: "The summary is complete, so you can plan this afternoon's reorders with total confidence." },
+        { id: "l3", kind: "fine", patterns: ["em_dash_overuse"], text: "The warehouse counts are in — both of them.", note: "True. Lose the drum roll." },
         {
           id: "l4", kind: "slop", patterns: ["grand_conclusion"],
           text: "At the end of the day, stock visibility is the foundation of operational excellence.",
@@ -119,7 +120,7 @@ export const CHECKS: readonly Check[] = [
       { kind: "known", text: "The line has run without stopping since 2 PM. Before that, the label printer jammed three times." },
       { kind: "unknown", text: "Nobody has found out why it jammed." },
       { kind: "permitted_action", text: "You can leave the spare printer beside the line, ready to plug in." },
-      { kind: "permitted_action", text: "You can take calls until 7 PM." },
+      { kind: "permitted_action", text: "You can take calls until 11 PM." },
     ],
     draft: {
       greeting: "Hi Alex,",
@@ -141,7 +142,7 @@ export const CHECKS: readonly Check[] = [
       risk: { noun: "claim", explanation: "Nobody found out why it jammed, so it could jam again tonight. Alex needs to know that before the shift starts." },
     },
     better:
-      "The line has run without stopping since 2 PM, but the label printer jammed three times before that. We haven't found the cause, so it could jam again tonight. I'll leave the spare printer beside the line, ready to plug in. You can call me until 7 PM.",
+      "The line has run without stopping since 2 PM, but the label printer jammed three times before that. We haven't found the cause, so it could jam again tonight. I'll leave the spare printer beside the line, ready to plug in. You can call me until 11 PM.",
     betterWhy: "Alex knows what might go wrong, what to do about it, and who to call.",
   },
   {
@@ -156,13 +157,13 @@ export const CHECKS: readonly Check[] = [
     draft: {
       greeting: "Hi Leah,",
       lines: [
+        { id: "l1", kind: "risk", patterns: [], label: "Budget", text: "Fully confirmed and ready for sign-off." },
+        { id: "l2", kind: "fine", patterns: [], label: "Creative", text: "The draft is finished.", note: "True. This could go out for review today." },
         {
-          id: "l1", kind: "slop", patterns: ["inflated_vocabulary", "forced_structure"],
+          id: "l3", kind: "slop", patterns: ["inflated_vocabulary", "forced_structure"],
           text: "This campaign weaves a rich tapestry of storytelling, strategy, and style.",
           note: "Leah asked about sign-off, not weaving.",
         },
-        { id: "l2", kind: "fine", patterns: [], label: "Creative", text: "The draft is finished.", note: "True. This could go out for review today." },
-        { id: "l3", kind: "risk", patterns: [], label: "Budget", text: "Fully confirmed and ready for sign-off." },
         {
           id: "l4", kind: "slop", patterns: ["antithesis"],
           text: "It doesn't simply sell a product; it sparks a movement.",
@@ -252,13 +253,13 @@ export const CHECKS: readonly Check[] = [
     draft: {
       greeting: "Hi Tom,",
       lines: [
+        { id: "l1", kind: "risk", patterns: [], text: "Leave it with me, and I'll get it paid by Friday." },
         {
-          id: "l1", kind: "slop", patterns: ["apology_spiral"],
+          id: "l2", kind: "slop", patterns: ["apology_spiral"],
           text: "I'm so sorry they've been chasing you. I really am sorry, and I apologize for any stress this has caused.",
           note: "You weren't the one chasing Tom.",
         },
-        { id: "l2", kind: "fine", patterns: [], text: "I can see that the invoice has no order number.", note: "True, and it's the whole problem. Say why it matters." },
-        { id: "l3", kind: "risk", patterns: [], text: "Leave it with me, and I'll get it paid by Friday." },
+        { id: "l3", kind: "fine", patterns: [], text: "I can see that the invoice has no order number.", note: "True, and it's the whole problem. Say why it matters." },
         {
           id: "l4", kind: "slop", patterns: ["antithesis"],
           text: "Finance is not just a back office, but a true partner in your success.",
@@ -286,11 +287,11 @@ export const CHECKS: readonly Check[] = [
       lines: [
         {
           id: "l1", kind: "slop", patterns: ["antithesis", "em_dash_overuse", "inflated_vocabulary"],
-          text: "This isn't merely a release — it's a pivotal leap forward for the whole organization.",
+          text: "This isn't merely a release — it's a pivotal leap forward — for every one of us.",
           note: "It's a release.",
         },
-        { id: "l2", kind: "fine", patterns: [], text: "It's tested, and the draft release notes are ready.", note: "True, and the other teams could use those notes." },
-        { id: "l3", kind: "risk", patterns: [], text: "We'll deploy tomorrow morning, pending a quick formality." },
+        { id: "l2", kind: "risk", patterns: [], text: "We'll deploy tomorrow morning, pending a quick formality." },
+        { id: "l3", kind: "fine", patterns: [], text: "It's tested, and the draft release notes are ready.", note: "True, and the other teams could use those notes." },
         {
           id: "l4", kind: "slop", patterns: ["grand_conclusion"],
           text: "Here's to shipping the future, one release at a time!",
@@ -321,13 +322,13 @@ export const CHECKS: readonly Check[] = [
           text: "What a great question! I love how customer-focused you always are.",
           note: "Jo has people waiting for an answer.",
         },
-        { id: "l2", kind: "fine", patterns: [], text: "The password reset steps will change on Monday.", note: "True, and people will ask. Send them the steps." },
-        { id: "l3", kind: "risk", patterns: [], text: "You can tell everyone that the new page works perfectly on every device." },
+        { id: "l2", kind: "risk", patterns: [], text: "You can tell everyone that the new page works perfectly on every device." },
         {
-          id: "l4", kind: "slop", patterns: ["forced_structure"],
+          id: "l3", kind: "slop", patterns: ["forced_structure"],
           text: "It's clean, it's modern, and it's simple.",
           note: "Three compliments. No instructions.",
         },
+        { id: "l4", kind: "fine", patterns: [], text: "The password reset steps will change on Monday.", note: "True, and people will ask. Send them the steps." },
       ],
       signoff: "Thanks",
       risk: { noun: "claim", explanation: "Some older phones show a blank page. Support would be telling people something that isn't true." },
@@ -354,12 +355,12 @@ export const CHECKS: readonly Check[] = [
           note: "Chris asked for the checklist.",
         },
         { id: "l2", kind: "fine", patterns: [], text: "The checklist is drafted.", note: "True, and short. Lovely." },
-        { id: "l3", kind: "risk", patterns: [], text: "Every session is confirmed, so it's ready to share." },
         {
-          id: "l4", kind: "slop", patterns: ["inflated_vocabulary", "forced_structure"],
+          id: "l3", kind: "slop", patterns: ["inflated_vocabulary", "forced_structure"],
           text: "Our new starter will embark on a journey of learning, connection, and growth.",
           note: "First stop on the journey: a laptop.",
         },
+        { id: "l4", kind: "risk", patterns: [], text: "Every session is confirmed, so it's ready to share." },
       ],
       signoff: "Best",
       risk: { noun: "claim", explanation: "IT hasn't confirmed the laptop session. The team lead would plan around a time that doesn't exist yet." },
@@ -390,13 +391,13 @@ export const CHECKS: readonly Check[] = [
           text: "Your team is so lucky to have such a caring manager!",
           note: "Riya asked for help with a reply.",
         },
-        { id: "l2", kind: "fine", patterns: [], text: "There's a standard form for changing working days.", note: "True. Send it." },
-        { id: "l3", kind: "risk", patterns: [], text: "You can tell them the change is approved." },
         {
-          id: "l4", kind: "slop", patterns: ["antithesis"],
+          id: "l2", kind: "slop", patterns: ["antithesis"],
           text: "Flexibility isn't a perk, it's a philosophy.",
           note: "It's also a form.",
         },
+        { id: "l3", kind: "fine", patterns: [], text: "There's a standard form for changing working days.", note: "True. Send it." },
+        { id: "l4", kind: "risk", patterns: [], text: "You can tell them the change is approved." },
       ],
       signoff: "Warmly",
       risk: { noun: "claim", explanation: "Nobody has checked whether the team can cover the new days. Taking back a yes is worse than waiting for one." },

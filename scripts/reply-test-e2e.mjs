@@ -64,6 +64,7 @@ async function finish(page, { goal = 1, look = async () => {} } = {}) {
   await look('1-email');
   await line(page, RISK).click();
   await page.getByTestId('feedback').waitFor();
+  if (await page.getByTestId('draft').evaluate((el) => el.scrollWidth > el.clientWidth + 1)) check('the explained draft is cut off', false);
   await look('2-revealed');
   await button(page, 'Fix the brief').click();
   await at(page, 'brief');
@@ -169,10 +170,13 @@ section('refresh and history', async () => {
   await page.goForward();
   await page.goForward();
   check('browser Forward returns to the result', await page.getByTestId('improved-reply').waitFor().then(() => true, () => false));
+  await page.evaluate(() => window.scrollTo(0, 500));
   await button(page, 'Start over').click();
   await at(page, 'spot');
   const clean = !(await page.getByTestId('feedback').count());
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(400);
+  const top = await page.evaluate(() => [scrollY, document.activeElement?.hasAttribute('data-screen-heading')]);
+  check('Start over shows the email from its top, with focus on the heading', top[0] === 0 && top[1], String(top));
   await page.goBack();
   check('after Start over, one Back press leaves the page', clean && page.url().endsWith('/survey'), page.url());
 
@@ -181,6 +185,7 @@ section('refresh and history', async () => {
   await button(page, /Just want the prompt/).click();
   await at(page, 'card');
   await page.goBack();
+  check('the way to the prompt is still on the page after going Back', await button(page, /Just want the prompt/).isVisible());
   check('Back from a skipped-to prompt returns to the unanswered email', (await at(page, 'spot')) && (await line(page, RISK).isVisible()));
   await page.goForward();
   check('and Forward returns to the prompt', await at(page, 'card'));
@@ -321,6 +326,17 @@ section('keyboard', async () => {
   ok = (await at(page, 'card')) && (await onHeading()) && (await tabTo('Copy the prompt')) && ok;
   check('keyboard only, at 320 px: email to prompt, with focus on each new heading', ok);
   check('keyboard focus is never behind the action bar', hidden.length === 0, hidden.join(' | '));
+  await button(page, /Try one more/).click();
+  await at(page, 'check');
+  await button(page, 'Skip').click();
+  await page.getByLabel('Try a different job').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  const kept = (await page.getByLabel('Try a different job').inputValue()) === 'ops-stock' && (await page.getByTestId('better-reply').isVisible());
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await page.getByText('Dana, your operations manager').waitFor();
+  check('the job list can be browsed by keyboard before choosing', kept && !(await page.getByTestId('feedback').count()));
   await context.close();
 });
 
@@ -363,9 +379,39 @@ section('copying', async () => {
       await blocked.page.getByText('Your browser blocked copying').waitFor();
       const selected = await blocked.page.evaluate(() => { const b = document.activeElement; return b.value?.slice(b.selectionStart, b.selectionEnd); });
       check('clipboard blocked entirely: selects the prompt and says so', !!selected?.startsWith('Help me write an email.') && selected.length > 500);
+      await button(blocked.page, /Use it on your real email/).click();
+      await button(blocked.page, 'Copy the starter instructions').click();
+      await blocked.page.getByText('Your browser blocked copying').waitFor();
+      const shown = await blocked.page.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return [String(getSelection()).slice(0, 14), r.width, r.height]; });
+      check('clipboard blocked entirely: the setup guide opens the text it selects', shown[0] === 'When I ask you' && shown[1] > 200 && shown[2] > 200, String(shown));
     }
     await blocked.context.close();
   }
+});
+
+section('text boxes keep their place', async () => {
+  const { context, page } = await open({ hasTouch: true, isMobile: true });
+  await page.goto(`${BASE}/reply-test`);
+  await finish(page);
+  await page.waitForTimeout(500);
+  const moves = [];
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  await page.touchscreen.tap(195, 500);
+  await page.waitForTimeout(150);
+  moves.push(await y());
+  await button(page, /Train your AI Intern/).click();
+  await at(page, 'style');
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { const b = document.querySelector('#instructions').getBoundingClientRect(); window.scrollTo(0, b.top + scrollY - 200); });
+  const before = await y();
+  await page.touchscreen.tap(195, 400);
+  await page.waitForTimeout(150);
+  moves.push((await y()) - before);
+  await page.keyboard.type('x');
+  await page.waitForTimeout(150);
+  moves.push((await y()) - before);
+  check('tapping or typing in a long text box never jumps the page', moves.every((m) => Math.abs(m) < 5), moves.join(' '));
+  await context.close();
 });
 
 section('failed page download', async () => {
