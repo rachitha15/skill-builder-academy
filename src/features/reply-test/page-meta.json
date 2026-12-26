@@ -9,5 +9,11 @@
     "title": "Untutorial — Learn AI by Building",
     "description": "Hands-on AI courses. Build Claude Skills, RAG pipelines, and more by doing — not watching.",
     "url": "https://untutorial.in"
+  },
+  "launchSite": {
+    "title": "Untutorial: would you send the email AI wrote?",
+    "description": "The Reply Test is a short exercise in using AI for work emails without sounding fake or overpromising. About five minutes. Free, no sign-up.",
+    "url": "https://untutorial.in",
+    "image": "https://untutorial.in/og-reply-test.png"
   }
 }

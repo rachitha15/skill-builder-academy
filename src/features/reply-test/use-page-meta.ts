@@ -10,21 +10,22 @@ const upsert = (attr: 'name' | 'property', key: string): HTMLMetaElement => {
   return tag;
 };
 
+export function applyPageMeta({ title, description, url }: { title: string; description: string; url: string }): void {
+  document.title = title;
+  for (const [attr, key, content] of [
+    ['name', 'description', description], ['property', 'og:title', title], ['property', 'og:description', description],
+    ['property', 'og:url', url], ['name', 'twitter:title', title], ['name', 'twitter:description', description],
+  ] as const) upsert(attr, key).content = content;
+}
+
 /** Title, share text and noindex for this route only. Site defaults return on exit. */
 export function usePageMeta(): void {
   useEffect(() => {
-    const apply = ({ title, description, url }: { title: string; description: string; url: string }) => {
-      document.title = title;
-      for (const [attr, key, content] of [
-        ['name', 'description', description], ['property', 'og:title', title], ['property', 'og:description', description],
-        ['property', 'og:url', url], ['name', 'twitter:title', title], ['name', 'twitter:description', description],
-      ] as const) upsert(attr, key).content = content;
-    };
-    apply(meta.replyTest);
+    applyPageMeta(meta.replyTest);
     const robots = meta.indexable ? null : upsert('name', 'robots');
     if (robots) robots.content = 'noindex';
     return () => {
-      apply(meta.site);
+      applyPageMeta(meta.site);
       document.head.querySelector('meta[name="robots"]')?.remove();
     };
   }, []);

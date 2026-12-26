@@ -55,8 +55,8 @@ Back, Forward and refresh work at every step. Progress is kept in `sessionStorag
 
 | Route | Behaviour |
 |---|---|
-| `/reply-test` | New. Loaded on demand, so other pages don't download it. `noindex`, and not linked from any page. |
-| All others | Unchanged. |
+| `/reply-test` | New. Loaded on demand, so other pages don't download it. `noindex`. |
+| All others | Unchanged when `VITE_LAUNCH_MODE` is `full`. It is currently `reply-test`, which closes the courses and links here from the homepage: see [LAUNCH-MODE.md](LAUNCH-MODE.md). |
 
 The build also writes `dist/reply-test/index.html`, so link previews show this page's title and description. If a host ignores that file, the existing SPA rewrite in `vercel.json` (unchanged) still serves the page.
 

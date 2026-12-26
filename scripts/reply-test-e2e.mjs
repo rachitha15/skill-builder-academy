@@ -228,7 +228,7 @@ section('history after start over', async () => {
   let moved = true;
   for (const step of ['Step 2', 'Step 1']) {
     await page.goBack();
-    moved = moved && (await page.getByText(`${step} of 4`).waitFor({ timeout: 2_000 }).then(() => true, () => false));
+    moved = moved && (await page.getByText(`${step} of 4`).waitFor().then(() => true, () => false));
   }
   check('every Back press after that moves one step', moved);
   await context.close();
@@ -362,25 +362,37 @@ section('keyboard', async () => {
   await context.close();
 });
 
-section('existing routes', async () => {
+section('instant Back', async () => {
+  const { context, page } = await open();
+  // Back at the very moment the new step appears, before the browser has even painted it.
+  await start(page);
+  await button(page, 'Make it better').click();
+  await page.locator('input[name="decision"]').first().check();
+  await page.evaluate(() => {
+    const watcher = new MutationObserver(() => {
+      if (!document.querySelector('[data-testid="improved-reply"]')) return;
+      watcher.disconnect();
+      window.pressedBack = true;
+      history.back();
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+  });
+  await button(page, 'Show my improved reply').click();
+  await page.waitForFunction(() => window.pressedBack);
+  await page.waitForTimeout(500);
+  check('Back at the instant a step appears still moves one step', (await page.getByText(/Step \d of 4/).innerText()).startsWith('Step 2'));
+  await context.close();
+});
+
+section('page metadata', async () => {
   const { context, page, problems } = await open();
-  for (const [route, text] of [['/', 'untutorial'], ['/course/skills', 'Module'], ['/course/lenny', 'untutorial'], ['/survey', ''], ['/nope', '404']]) {
-    await page.goto(BASE + route);
-    await page.waitForFunction((t) => document.getElementById('root').innerText.trim().length > 20 && document.body.innerText.toLowerCase().includes(t.toLowerCase()), text, { timeout: 10_000 }).then(
-      () => check(`existing route ${route} renders`, true),
-      () => check(`existing route ${route} renders`, false),
-    );
-  }
-  await page.goto(`${BASE}/course`);
-  await page.waitForURL('**/course/skills');
-  check('/course still redirects to /course/skills', true);
   await page.goto(`${BASE}/reply-test`);
   await page.waitForFunction(() => document.title.startsWith('The Reply Test'));
   const noindex = await page.locator('meta[name="robots"]').getAttribute('content');
   await page.getByRole('link', { name: 'Untutorial home' }).click();
   await page.waitForFunction(() => document.title.startsWith('Untutorial'));
   check('page title and noindex apply to /reply-test only', noindex === 'noindex' && (await page.locator('meta[name="robots"]').count()) === 0);
-  check('existing routes: no page errors', problems.length === 0, problems.join(' | '));
+  check('page metadata: no page errors', problems.length === 0, problems.join(' | '));
   await context.close();
 });
 

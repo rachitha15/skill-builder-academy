@@ -201,7 +201,7 @@ describe("analytics wiring", () => {
 });
 
 describe("routing in the full app", () => {
-  it.each([["/reply-test", /Can AI make you better/], ["/", /./], ["/course/skills", /./], ["/course/lenny", /./], ["/survey", /./]])("%s renders", async (path, text) => {
+  it.each([["/reply-test", /Can AI make you better/], ["/", /Stop watching/], ["/course/skills", /Build Your First Claude Skill/], ["/course/lenny", /Build a PM Playbook/], ["/survey", /AI at Work/]])("%s renders", async (path, text) => {
     window.history.pushState({}, "", path);
     render(<App />);
     await waitFor(() => expect(screen.getAllByRole("heading")[0].textContent).toMatch(text), { timeout: 10_000 });

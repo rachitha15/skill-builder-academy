@@ -12,6 +12,11 @@ Untutorial is a hands-on learning platform at **untutorial.in**. Learners build 
 
 ---
 
+## Launch mode (temporary)
+`VITE_LAUNCH_MODE` in `.env` is currently `reply-test`: the homepage promotes only the Reply Test and every `/course` address shows a coming-soon page. Set it to `full` to restore the routes below. `vite.config.ts` picks the app at build time: `src/App.tsx` (full) or `src/launch/LaunchApp.tsx` (launch). Nothing in `src/launch/` may import a course page, course context or the Supabase client. Details: `docs/reply-test/LAUNCH-MODE.md`. Browser checks: `node scripts/launch-mode-e2e.mjs`.
+
+---
+
 ## Current routes
 
 | Route | Component | Notes |
@@ -160,7 +165,7 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 
 ## The Reply Test
 
-A standalone five-minute exercise at `/reply-test` about writing work emails with AI. Not linked from the homepage. Full notes: `docs/reply-test/README.md`.
+A standalone five-minute exercise at `/reply-test` about writing work emails with AI. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
 
 - Page: `src/pages/ReplyTest.tsx` (lazy route in `App.tsx`); everything else in `src/features/reply-test/`
 - Shared contract, 14 curated scenarios, validators and prompts: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions
