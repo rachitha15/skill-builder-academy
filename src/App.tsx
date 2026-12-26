@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,6 +16,10 @@ import LennyLessonView from "./pages/LennyLessonView";
 import LennyCourseComplete from "./pages/LennyCourseComplete";
 import Survey from "./pages/Survey";
 import NotFound from "./pages/NotFound";
+import { LoadBoundary } from "./features/reply-test/LoadBoundary";
+
+// Loaded on demand so the Reply Test adds nothing to the other pages.
+const ReplyTest = lazy(() => import("./pages/ReplyTest"));
 
 const queryClient = new QueryClient();
 
@@ -59,6 +63,16 @@ const App = () => (
               <Route path="/course/lenny" element={<LennyCoursePage />} />
               <Route path="/course/lenny/complete" element={<LennyCourseComplete />} />
               <Route path="/course/lenny/:id" element={<LennyLessonView />} />
+              <Route
+                path="/reply-test"
+                element={
+                  <LoadBoundary>
+                    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <ReplyTest />
+                    </Suspense>
+                  </LoadBoundary>
+                }
+              />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>

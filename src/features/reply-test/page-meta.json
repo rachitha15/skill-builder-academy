@@ -1,0 +1,19 @@
+{
+  "indexable": false,
+  "replyTest": {
+    "title": "The Reply Test: would you send this email? | Untutorial",
+    "description": "AI wrote a polished work email. One line could get you into trouble. Find it, then take a prompt that writes better ones. Free, no sign-up.",
+    "url": "https://untutorial.in/reply-test"
+  },
+  "site": {
+    "title": "Untutorial — Learn AI by Building",
+    "description": "Hands-on AI courses. Build Claude Skills, RAG pipelines, and more by doing — not watching.",
+    "url": "https://untutorial.in"
+  },
+  "launchSite": {
+    "title": "Untutorial: would you send the email AI wrote?",
+    "description": "The Reply Test: find the line in an AI-written email that could get you into trouble, then take a prompt that writes better ones. Free, no sign-up.",
+    "url": "https://untutorial.in",
+    "image": "https://untutorial.in/og-reply-test.png"
+  }
+}
