@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Analytics, EventInput } from './analytics';
 import { durationBucket, sourceFrom } from './analytics';
@@ -81,13 +81,20 @@ export function useReplyTest(service: ReplyTestService, analytics: Analytics) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
-  const mounted = useRef(false);
-  useEffect(() => {
-    const first = !mounted.current;
-    mounted.current = true;
+  const syncEntry = (forward: boolean) => {
     const current = history.replyTest ?? 0;
     if (current === position || rewinding.current) return;
-    writeEntry(position, !first && position > current);
+    writeEntry(position, forward && position > current);
+  };
+  // A restored exercise corrects its entry after mounting, once the router is listening.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => syncEntry(false), []);
+  // Later steps write theirs before the browser paints. Any later, and a quick Back press
+  // could arrive while the new step is on screen but not yet in the history.
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    if (mounted.current) syncEntry(true);
+    mounted.current = true;
     // Runs when the exercise moves, not when the URL does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position]);
