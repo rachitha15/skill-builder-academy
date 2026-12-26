@@ -31,7 +31,7 @@ export function Consequence({ goal, verdict }: { goal: GoalId; verdict: Verdict 
             {outcome.reply.slice(at + outcome.fix.length)}
           </span>
         </Version>
-        <p className="text-sm text-muted-foreground">Maya's answers are simulated, to show what each email invites. Real people may answer differently.</p>
+        <p className="text-sm text-muted-foreground">We wrote the After email and Maya’s answers for this example. Your AI tool and your manager may answer differently.</p>
       </div>
 
       <p data-testid="learned" className="mt-7 border-l-4 border-primary pl-4 text-lg leading-relaxed">{LEARNED[verdict]}</p>
@@ -40,7 +40,7 @@ export function Consequence({ goal, verdict }: { goal: GoalId; verdict: Verdict 
         <h2 id="credit" className="text-lg font-bold">Who did what</h2>
         <Panel className="mt-3 p-0 sm:p-0">
           <dl className="divide-y divide-border">
-            {([['You supplied', outcome.credit.you], ['AI added', outcome.credit.ai], ['Still Maya’s call', outcome.credit.them]] as const).map(([name, text]) => (
+            {([['You supplied', outcome.credit.you], ['The AI’s part', outcome.credit.ai], ['Still Maya’s call', outcome.credit.them]] as const).map(([name, text]) => (
               <div key={name} className="grid gap-x-4 px-4 py-3 sm:grid-cols-[9rem_1fr]">
                 <dt className="font-semibold">{name}</dt>
                 <dd className="leading-snug text-muted-foreground">{text}</dd>

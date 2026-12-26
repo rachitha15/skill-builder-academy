@@ -383,6 +383,9 @@ section('copying', async () => {
       await button(blocked.page, 'Copy the starter instructions').click();
       await blocked.page.getByText('Your browser blocked copying').waitFor();
       const shown = await blocked.page.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return [String(getSelection()).slice(0, 14), r.width, r.height]; });
+      const note = await blocked.page.getByText('Your browser blocked copying').boundingBox();
+      const screenHeight = blocked.page.viewportSize().height;
+      check('clipboard blocked entirely: the message about it is on screen', note.y > 0 && note.y + note.height < screenHeight - 60, `${note.y} of ${screenHeight}`);
       check('clipboard blocked entirely: the setup guide opens the text it selects', shown[0] === 'When I ask you' && shown[1] > 200 && shown[2] > 200, String(shown));
     }
     await blocked.context.close();
@@ -411,6 +414,32 @@ section('text boxes keep their place', async () => {
   await page.waitForTimeout(150);
   moves.push((await y()) - before);
   check('tapping or typing in a long text box never jumps the page', moves.every((m) => Math.abs(m) < 5), moves.join(' '));
+  await context.close();
+});
+
+section('scrolling on other pages', async () => {
+  const { context, page } = await open();
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const launch = 'AI wrote your email. Would you send it?';
+  await page.goto(BASE);
+  if (!(await page.getByRole('heading', { name: launch }).count())) { await context.close(); return; }
+  const start = page.getByRole('link', { name: /Try the Reply Test|Start/ }).first();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  const scrolled = await y();
+  await start.evaluate((el) => el.click());
+  await at(page, 'spot');
+  await page.goBack();
+  await page.getByRole('heading', { name: launch }).waitFor();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await start.evaluate((el) => el.click());
+  await at(page, 'spot');
+  const again = await y();
+  await page.reload();
+  await at(page, 'spot');
+  await page.goBack();
+  await page.getByRole('heading', { name: launch }).waitFor();
+  const setting = await page.evaluate(() => history.scrollRestoration);
+  check('the test opens at its top from a scrolled page, and leaves other pages their scrolling', scrolled > 100 && again === 0 && setting === 'auto', `${scrolled} ${again} ${setting}`);
   await context.close();
 });
 

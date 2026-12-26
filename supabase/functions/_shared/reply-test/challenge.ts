@@ -103,7 +103,7 @@ export const GOALS: Record<GoalId, GoalOutcome> = {
     effect: "No false promise. But the real question arrives one email later.",
     credit: {
       you: "The facts, the limits on what to promise, and the goal: keep her informed.",
-      ai: "Pulled the mismatch out of the bullet points and labeled it as the thing to flag.",
+      ai: "Put the mismatch in plain words and labeled it as the thing to flag.",
       them: "Whether to go ahead tomorrow. The email never asked, so she had to.",
     },
   },
@@ -155,7 +155,7 @@ export const GOALS: Record<GoalId, GoalOutcome> = {
   },
   unsure: {
     label: "I'm not sure",
-    feedback: "Good time to use AI. Don't ask it to write yet. Ask it what decision Maya has to make. It can lay out the options without picking one for her.",
+    feedback: "Good time to use AI. Tell it you're not sure, and ask what Maya has to decide. It can lay out the options without picking one for her.",
     brief: {
       recipient: RECIPIENT,
       goal: "I'm not sure yet. Work out what she may need to decide, and show her the options.",

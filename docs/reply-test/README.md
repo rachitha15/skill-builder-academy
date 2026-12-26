@@ -105,9 +105,9 @@ Set these with `supabase secrets set`. Never put them in `.env`: that file is co
 
 Each call first reserves a slot in Postgres against three limits at once: per day, per visit and per address per hour. If the database can't answer, no call is made. The daily limit is the real protection: visit IDs and forwarded addresses can be faked, so the other two only slow abuse down.
 
-If the key is missing, a limit is reached, or the model times out, fails, returns broken JSON or makes up facts, the page says so and keeps the version built in the browser.
+If the key is missing, a limit is reached, or the model times out, fails, returns broken JSON or fails the checks below, the page says so and keeps the version built in the browser.
 
-Every sample reply is checked in the server and again in the browser. The checks reject new times or numbers, promises for Finance, invented actions, links, and names or five-word runs copied from the learner's sample. They can't prove that a reply is good, or catch every name, so read some before a wider launch.
+Every sample reply is checked in the server and again in the browser. The checks reject new times or numbers, promises for Finance, invented actions, links, and names or five-word runs copied from the learner's sample. They catch only some invented facts, people and times: “the difference is small” or “Priya in Finance is looking into it” would pass. So read real results before you turn this on for anyone else.
 
 ## Privacy
 

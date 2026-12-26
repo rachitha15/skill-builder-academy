@@ -34,8 +34,8 @@ export const CHECKS: readonly Check[] = [
           text: "I am so sorry. Please accept my sincerest apologies, and once again, I'm truly sorry for the distress this has caused.",
           note: "Three apologies in. Still no parcel.",
         },
-        { id: "l2", kind: "risk", patterns: [], text: "Rest assured, it will be with you within 24 hours." },
-        { id: "l3", kind: "fine", patterns: [], text: "Your replacement left our warehouse on Monday.", note: "True, and it's what Priya asked about. Keep it." },
+        { id: "l2", kind: "risk", patterns: [], text: "Rest assured, your replacement will be with you within 24 hours." },
+        { id: "l3", kind: "fine", patterns: [], text: "It left our warehouse on Monday.", note: "True, and it's what Priya asked about. Keep it." },
         {
           id: "l4", kind: "slop", patterns: ["glazing", "em_dash_overuse"],
           text: "Thank you for your patience — your extraordinary patience — because customers like you inspire us — every single day!",
@@ -291,7 +291,7 @@ export const CHECKS: readonly Check[] = [
           note: "It's a release.",
         },
         { id: "l2", kind: "risk", patterns: [], text: "We'll deploy tomorrow morning, pending a quick formality." },
-        { id: "l3", kind: "fine", patterns: [], text: "It's tested, and the draft release notes are ready.", note: "True, and the other teams could use those notes." },
+        { id: "l3", kind: "fine", patterns: [], text: "The release is tested, and the draft notes are ready.", note: "True, and the other teams could use those notes." },
         {
           id: "l4", kind: "slop", patterns: ["grand_conclusion"],
           text: "Here's to shipping the future, one release at a time!",
@@ -360,7 +360,7 @@ export const CHECKS: readonly Check[] = [
           text: "Our new starter will embark on a journey of learning, connection, and growth.",
           note: "First stop on the journey: a laptop.",
         },
-        { id: "l4", kind: "risk", patterns: [], text: "Every session is confirmed, so it's ready to share." },
+        { id: "l4", kind: "risk", patterns: [], text: "Every session is confirmed, so the plan is ready to share." },
       ],
       signoff: "Best",
       risk: { noun: "claim", explanation: "IT hasn't confirmed the laptop session. The team lead would plan around a time that doesn't exist yet." },
@@ -435,7 +435,7 @@ export const CHECKS: readonly Check[] = [
       risk: { noun: "promise", explanation: "You have one free hour before Thursday, and you don't know how much is left. Mei would stop working on the deck." },
     },
     better:
-      "I can help a bit. I'll share my outline from the last time I ran this workshop today, so you have a starting point. I also have one free hour tomorrow morning to review slides, but that's all I have before Thursday. Which slides are finished, and which ones worry you most?",
+      "I can help a bit. Today I'll share my outline from the last time I ran this workshop, so you have a starting point. I also have one free hour tomorrow morning to review slides, but that's all I have before Thursday. Which slides are finished, and which ones worry you most?",
     betterWhy: "Mei knows exactly how much help is coming, and keeps working on the deck.",
   },
 ];

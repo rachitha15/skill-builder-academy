@@ -38,7 +38,7 @@ export function SetupGuide({ instructions, starter, onCopied, onOpenStyle }: { i
               : 'Open Settings, find your account’s Instructions, and paste them there. To keep them to work only, use a project’s instructions instead.'}
           </p>
           <p className="mt-2">
-            They do the same job as your prompt, but you save them once. After that, you only give the five fields.
+            They do the same job as your prompt, but you save them once. After that, you only give the details of each email.
             {starter && ' You haven’t picked a style yet, so these are starter instructions: direct, casual and brief.'}
           </p>
           <div className="mt-3">
@@ -65,6 +65,7 @@ export function SetupGuide({ instructions, starter, onCopied, onOpenStyle }: { i
         <Step n={3} title="Ask for a draft">
           <Panel><p ref={workflow} data-testid="workflow" className="whitespace-pre-line [overflow-wrap:anywhere]">{WORKFLOW_PROMPT}</p></Panel>
           <CopyButton className="mt-3" text={WORKFLOW_PROMPT} target={workflow} label="Copy this request" onCopied={onCopied} />
+          <p className="mt-3">Not connected? Paste the thread and fill in To, Goal, Context and Constraints instead.</p>
           <p className="mt-3">Read the draft against what you know, then send it yourself. If the tool can send email, keep it asking for your approval.</p>
         </Step>
       </ol>

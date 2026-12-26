@@ -29,8 +29,16 @@ const SIGNOFF_RULE = {
   regards: "Sign off with “Kind regards,” and my name.",
 } as const;
 
+// This file runs in the browser. No regex lookbehind here: iPhones before iOS 16.4 crash on it.
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+const sentencesOf = (text: string): string[] => text.replace(/([.?!])\s+/g, "$1\n").split(/\n+/);
 const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max).trim();
+
+/**
+ * True when `text` has `phrase` as whole words, so a half-typed word never counts.
+ */
+export const hasPhrase = (text: string, phrase: string): boolean =>
+  new RegExp(`(?:^|[^\\p{L}\\p{N}])${phrase.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}(?:$|[^\\p{L}\\p{N}])`, "iu").test(text);
 
 export function splitDislikes(text: string): string[] {
   const parts = oneLine(text.replace(/\n/g, ", "), STYLE_LIMITS.dislikes)
@@ -135,7 +143,7 @@ export function measureSamples(samples: string[]): string[] {
   const text = samples.join("\n").replace(/\r/g, "");
   // Greeting and sign-off lines aren't sentences, and the preferences cover them.
   const body = text.split("\n").filter((l) => l.trim().split(/\s+/).length > 3).join("\n");
-  const sentences = body.split(/(?<=[.?!])\s+|\n+/).map((s) => words(s).length).filter((n) => n > 1);
+  const sentences = sentencesOf(body).map((s) => words(s).length).filter((n) => n > 1);
   if (sentences.length < 2) return [];
   const average = Math.round(sentences.reduce((a, b) => a + b, 0) / sentences.length);
   const exclamations = (body.match(/!/g) ?? []).length;
@@ -185,8 +193,8 @@ function namesIn(samples: string[]): Set<string> {
   for (const line of lines) {
     if (/^(?:\p{Lu}[\p{L}'-]*[ ,.]*){1,3}$/u.test(line)) for (const [word] of line.matchAll(/\p{Lu}[\p{L}'-]+/gu)) add(word);
     for (const [, word] of line.matchAll(/^(?:hi|hello|dear|hey)\s+(\p{L}[\p{L}'-]+)/giu)) add(word);
-    for (const [word] of line.matchAll(/(?<=[\p{L}\p{N},;:'")-]\s+)\p{Lu}[\p{L}'-]+/gu)) add(word);
-    for (const [word] of line.matchAll(/(?<![\p{L}'-])\p{Lu}[\p{L}-]+(?:'s)?(?=\s+(?:is|was|has|had|will|and|said|says|wants|needs|can|asked|sent|from|at)\b)/gu)) add(word);
+    for (const [, word] of line.matchAll(/[\p{L}\p{N},;:'")-]\s+(?=(\p{Lu}[\p{L}'-]+))/gu)) add(word);
+    for (const [, word] of line.matchAll(/(?:^|[^\p{L}'-])(\p{Lu}[\p{L}-]+)(?:'s)?(?=\s+(?:is|was|has|had|will|and|said|says|wants|needs|can|asked|sent|from|at)\b)/gu)) add(word);
   }
   return names;
 }
@@ -201,9 +209,12 @@ function copiesSample(text: string, samples: string[]): boolean {
   for (let i = 0; i + 5 <= w.length; i++) if (runs.has(w.slice(i, i + 5).join(" "))) return true;
   return false;
 }
-function repeatsName(text: string, samples: string[]): boolean {
+/** `capitalsOnly` lets a reply use an ordinary word, such as "may", that a sample had with a capital. */
+function repeatsName(text: string, samples: string[], capitalsOnly = false): boolean {
   const names = namesIn(samples);
-  return words(text.replace(/[’‘]/g, "'").replace(/-/g, " ")).some((w) => names.has(w.replace(/'s$/, "")));
+  const plain = text.replace(/[’‘]/g, "'").replace(/-/g, " ");
+  if (capitalsOnly) return words([...plain.matchAll(/(?:^|[^\p{L}'])(\p{Lu}[\p{L}']*)/gu)].map((m) => m[1]).join(" ")).some((w) => names.has(w.replace(/'s$/, "")));
+  return words(plain).some((w) => names.has(w.replace(/'s$/, "")));
 }
 
 const SENSITIVE =
@@ -239,14 +250,14 @@ export function checkStyleRules(raw: unknown, input: StyleInput): Checked<string
 const NEGATED = /\b(?:not|no|never|cannot)\b|n't\b/i;
 const NUMBER_WORDS = /\b(?:five|six|seven|eight|nine|ten|eleven|twelve|half|percent|dozen|hundred|thousand|million)\b/i;
 const OTHER_TIMES =
-  /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|noon|midday|midnight|afternoon|evening|morning|yesterday|next week|this week|end of (?:the )?day|eod|cob|asap|shortly|soon|hour|hours|minutes?)\b/i;
+  /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|noon|midday|midnight|afternoon|evening|morning|yesterday|next week|this week|last week|next month|last month|(?:couple|few)(?: of)?(?: more)? (?:days|weeks)|days|weeks|end of (?:the )?day|eod|cob|asap|shortly|soon|hour|hours|minutes?)\b/i;
 /** The one thing the sender may promise: an update by 10 AM tomorrow. */
 const OWN_UPDATE = new RegExp(
   "(?:\\bby UPDATETIME(?: tomorrow)?,?\\s*)?\\b(?:(?:I|we)(?:'ll| will| can)(?: also| then| still)? " +
     "(?:update you|keep you (?:posted|updated)|let you know|get back to you|follow up|be in touch|report back|write (?:to you )?again|check (?:back )?in(?: with you)?|" +
-    "(?:provide|share|send|give|have)(?: you)? (?:an?|another|my|the)(?: status| further| new)? update(?: for you)?)" +
+    "come back to you|be back in touch|(?:provide|share|send|give|have|drop)(?: over)?(?: you(?: with)?)? (?:an?|another|my|the)(?: status| further| new)? update(?: for you)?)" +
     "|you(?:'ll| will) (?:have|get|hear)(?: an?| my| another)?(?: status)? (?:update|from me))" +
-    "(?: again)?(?: on (?:this|it|that|the (?:figures|numbers)))?(?:,?\\s*(?:by|before|at) UPDATETIME)?(?: tomorrow)?",
+    "(?: again)?(?: on (?:this|it|that|progress|(?:the|our)(?: financial)? (?:figures|numbers)))?(?:,?\\s*(?:by|before|at) UPDATETIME)?(?: tomorrow)?",
   "gi",
 );
 /** Things only Finance can settle, or that depend on it. */
@@ -255,6 +266,9 @@ const COMING = /\b(?:will|shall|should|going to|expects?|expected|on track|about
 const POSSIBLE = /\b(?:can|could|may|might)\b/i;
 const DONE = /\b(?:ready|done|full|complete|there|fine|fix|finish(?:ed)?)\b/i;
 const ALMOST = /\b(?:close to|nearly|almost)\s+(?:a |being |all )?(?:fix\w*|done|resol\w*|sorted|there|solved|finished|ready)\b/i;
+/** Ways to hint that it's nearly settled without saying so. */
+const HINTS =
+  /\b(?:expects? to have|likely to be|(?:wrapping|finali[sz]ing|finishing)\b|on (?:their|its|the) way\b|(?:won't|shouldn't|will not|should not) (?:take (?:long|much)|delay)|count on)/i;
 const SETTLED = /\b(?:confirm(?:s|ed)?|resolv(?:es|ed)|reconciled|match(?:es|ed)?|agree[ds]?|final(?:ized)?|sorted|fixed|solved|cleared up|on track|all set|good to go)\b/i;
 const OPEN_BEFORE = /\b(?:until|once|whether|if|unless|when|before|after|waiting|needs?|wouldn't|not|no|which|what|how)\b[^.?!]*$/i;
 const OPEN_AFTER = /\b(?:until|once|whether|if|unless|when|still|needs?|yet|pending|waiting|has to|have to|decide|choose|prefer)\b/i;
@@ -288,7 +302,7 @@ export function checkSampleReply(raw: unknown, input: StyleInput): Checked<strin
   const issues = new Set<string>();
   if (reply.length < 60 || reply.length > STYLE_LIMITS.sampleReply) issues.add("reply_length");
   if (LINKS.test(reply) || /[*_#`{}[\]]/.test(reply)) issues.add("reply_markup");
-  if (repeatsName(reply, input.samples)) issues.add("reply_name");
+  if (repeatsName(reply, input.samples, true)) issues.add("reply_name");
   if (copiesSample(reply, input.samples)) issues.add("reply_copied");
   for (const d of splitDislikes(input.dislikes)) if (reply.toLowerCase().includes(d.toLowerCase())) issues.add("reply_disliked");
 
@@ -301,12 +315,15 @@ export function checkSampleReply(raw: unknown, input: StyleInput): Checked<strin
   if ((plain.match(/\d+/g) ?? []).some((n) => n !== "3" && n !== "4") || NUMBER_WORDS.test(plain)) issues.add("reply_new_number");
   if (OTHER_TIMES.test(plain)) issues.add("reply_new_time");
   if (/\ball (?:four|4)\b/i.test(plain)) issues.add("reply_wrong_progress");
-  for (const sentence of plain.split(/(?<=[.?!])\s+|\n+/)) {
+  for (const sentence of sentencesOf(plain)) {
     const question = sentence.includes("?");
     const rest = sentence.replace(OWN_UPDATE, " ");
     for (const clause of rest.split(/[,;:—–]|\b(?:and|but|so|because|though|although)\b/i)) if (promises(clause, question)) issues.add("reply_promise");
     // Any other use of the update time belongs to somebody who never agreed to it.
     if (/\bUPDATETIME\b/.test(rest) && !/^\s*(?:by|at|before)?\s*UPDATETIME/i.test(rest) && /\b(?:finance|figures?|numbers?|report)\b/i.test(rest)) issues.add("reply_promise");
+    // An update that waits for Finance is a promise about Finance.
+    if (rest !== sentence && /^\s*,?\s*(?:once|when|after|as soon as)\b/i.test(rest)) issues.add("reply_promise");
+    if (HINTS.test(rest)) issues.add("reply_promise");
     if (ALMOST.test(rest)) issues.add("reply_promise");
     if (question) continue;
     if (MY_PROMISE.test(rest)) issues.add("reply_commitment");

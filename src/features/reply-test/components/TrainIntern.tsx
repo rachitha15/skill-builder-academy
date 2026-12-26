@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { StyleInput, StylePreferences } from '../core';
-import { GREETINGS, GREETING_LABELS, PROVIDER_NAMES, SIGNOFFS, SIGNOFF_LABELS, STYLE_LIMITS, splitDislikes } from '../core';
+import { GREETINGS, GREETING_LABELS, PROVIDER_NAMES, SIGNOFFS, SIGNOFF_LABELS, STYLE_LIMITS, hasPhrase, splitDislikes } from '../core';
 import type { StyleDraft } from '../style-draft';
 import { instructionsOf, profileOf, styleInputOf } from '../style-draft';
 import type { Stylist } from '../stylist';
@@ -29,7 +29,7 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
   const hasSample = input.samples.length > 0;
   const rebuilt = profile.instructions;
   const byModel = value.model?.goal === goal;
-  const stillThere = splitDislikes(value.dislikes).filter((d) => profile.sampleReply.toLowerCase().includes(d.toLowerCase()));
+  const stillThere = splitDislikes(value.dislikes).filter((d) => d.length > 2 && hasPhrase(profile.sampleReply, d));
 
   // Any change to the input makes an earlier model answer out of date.
   const set = (patch: Partial<StyleDraft>) => {
@@ -103,9 +103,6 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
           <p data-testid="sample-reply" className="whitespace-pre-line leading-relaxed">{profile.sampleReply}</p>
         </Panel>
         <p data-testid="style-source" className="mt-2 text-sm leading-relaxed text-muted-foreground">{source}</p>
-        {stillThere.length > 0 && (
-          <p data-testid="still-there" className="mt-2 text-sm leading-relaxed">This fixed example still says {stillThere.map((d) => `“${d}”`).join(' and ')}. Your instructions tell the AI not to.</p>
-        )}
       </section>
 
       <div className="mt-8 space-y-5">
@@ -113,6 +110,9 @@ export function TrainIntern({ value, goal, onChange, stylist, sessionId, target,
           <span className="mb-1.5 block text-sm font-semibold">Phrases you never want to see <span className="font-normal text-muted-foreground">(optional)</span></span>
           <input type="text" autoComplete="off" className={field} maxLength={STYLE_LIMITS.dislikes} placeholder="circle back, touch base" value={value.dislikes} onChange={(e) => set({ dislikes: e.target.value })} />
         </label>
+        {stillThere.length > 0 && (
+          <p data-testid="still-there" className="text-sm leading-relaxed">The example above is fixed, so it still says {stillThere.map((d) => `“${d}”`).join(' and ')}. Your instructions tell the AI not to.</p>
+        )}
         <Disclosure summary="Add your own rules or writing (optional)">
           <div className="space-y-4">
             <label className="block">

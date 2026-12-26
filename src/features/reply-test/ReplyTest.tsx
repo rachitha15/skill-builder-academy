@@ -39,6 +39,8 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
 
   // New screen: start at the top and tell screen readers where they are.
   const view = `${state.startedAt}:${position}:${check.id}`;
+  // Another page may have left the window scrolled.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const previous = useRef(view);
   useEffect(() => {
     if (previous.current === view) return;

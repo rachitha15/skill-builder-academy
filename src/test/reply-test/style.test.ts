@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StylePreferences } from "@/features/reply-test/core";
 import {
   DEFAULT_PREFERENCES, GOALS, GOAL_IDS, GREETINGS, SIGNOFFS, STYLE_LIMITS, buildInstructions, buildSampleReply, buildTemplateProfile, checkModelProfile, checkSampleReply,
-  checkStyleRules, measureSamples, splitDislikes,
+  checkStyleRules, hasPhrase, measureSamples, splitDislikes,
 } from "@/features/reply-test/core";
 import { GOOD_OUTPUT, SAMPLE, styleInput } from "./helpers";
 
@@ -129,7 +129,7 @@ describe("ordinary good answers get through, and quiet lies don't", () => {
   const base = "Hi Maya,\n\nThree sections are ready, but our financial figures don't match Finance's. Would you rather present those three or postpone? I'll update you by 10 AM tomorrow.\n\nThanks,";
   const withUpdate = (line: string) => base.replace("I'll update you by 10 AM tomorrow.", line);
   it.each([
-    "I will provide an update by 10 AM tomorrow.", "I'll send an update by 10 AM tomorrow.", "I'll share an update by 10 AM tomorrow.", "I'll give you another update by 10 AM tomorrow.",
+    "I will provide an update by 10 AM tomorrow.", "I will provide you with an update by 10 AM tomorrow.", "I'll come back to you by 10 AM tomorrow.", "I'll send over an update by 10 AM tomorrow.", "I'll give you an update on the financial figures by 10 AM tomorrow.", "I'll send an update by 10 AM tomorrow.", "I'll share an update by 10 AM tomorrow.", "I'll give you another update by 10 AM tomorrow.",
     "I'll check in with you by 10 AM tomorrow.", "You'll have an update by 10 AM tomorrow.", "By 10 AM tomorrow, I'll update you either way.", "I can update you by 10 AM tomorrow.",
     "Finance hasn't said when that will be sorted out, but I'll update you by 10 AM tomorrow.", "Finance hasn't given a date, but I'll update you by 10 AM tomorrow.",
     "I'll update you by 10 AM tomorrow, whether or not Finance has replied.", "We're working on it with Finance. I'll update you by 10 AM tomorrow.",
@@ -138,6 +138,9 @@ describe("ordinary good answers get through, and quiet lies don't", () => {
     "The presentation can go ahead with three sections. I'll update you by 10 AM tomorrow.", "It's your call. I'll update you by 10 AM tomorrow.", "The numbers still need to match. I'll update you by 10 AM tomorrow.",
   ])("accepts: %s", (line) => expect(checkSampleReply(withUpdate(line), input)).toMatchObject({ ok: true }));
   it.each([
+    "I'll update you by 10 AM tomorrow, once Finance has confirmed the figures.", "We expect to have matching figures by the time you present.", "It shouldn't take long to fix.",
+    "This is only a small difference and won't delay the report.", "Finance is wrapping it up now.", "Finance is finalizing the numbers now.", "The final figures are on their way.",
+    "The numbers are likely to be settled before you brief leadership.", "You can count on the full report before the briefing.", "Finance needs a couple more days.", "We found the mismatch last week.",
     "No need to worry, Finance will confirm the figures.", "I don't doubt Finance will confirm the figures.", "The mismatch will be cleared up tomorrow.", "This will be sorted before you brief leadership.",
     "You'll have the full set tomorrow.", "Finance can fix this by tomorrow.", "Finance is looking into it and is close to a fix.", "Finance made an error in the ledger.", "I'm chasing Finance now.",
     "Legal has signed off the rest.", "Finance will confirm the figures tomorrow.", "The figures are confirmed.", "Finance should have it done.", "They'll have it sorted.", "I'll get the numbers fixed.",
@@ -150,6 +153,24 @@ describe("ordinary good answers get through, and quiet lies don't", () => {
         for (const reply of [GOALS[goal].reply, buildSampleReply(s)]) expect(checkSampleReply(reply, s), `${sample} / ${goal}`).toMatchObject({ ok: true });
       }
     }
+  });
+  it("doesn't mistake ordinary words for names", () => {
+    const line = withUpdate("You may need a decision, and there's no timeline so far. I'll update you by 10 AM tomorrow.");
+    for (const sample of ["Hi May,\n\nWork has been hectic. Three things: Budget, Timeline, Decision."]) {
+      expect(checkSampleReply(line, styleInput({ samples: [sample] }))).toMatchObject({ ok: true });
+      expect(checkSampleReply(`${line}\n\nMay said so.`, styleInput({ samples: [sample] })).ok).toBe(false);
+    }
+  });
+  it("uses nothing that crashes older iPhones", () => {
+    const sources = import.meta.glob(["/src/features/reply-test/**/*.{ts,tsx}", "/src/launch/*.{ts,tsx}", "/supabase/functions/_shared/reply-test/*.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(20);
+    for (const [file, source] of Object.entries(sources)) expect(/\(\?<[=!]/.test(source), file).toBe(false);
+  });
+  it("matches a phrase only as whole words", () => {
+    expect(hasPhrase("I'll update you by 10 AM.", "update you")).toBe(true);
+    for (const typed of ["c", "upd", "date", "you by 1"]) expect(hasPhrase("I'll update you by 10 AM.", typed), typed).toBe(false);
+    expect(hasPhrase("Really?", "y?")).toBe(false);
+    expect(hasPhrase("Why?", "why?")).toBe(true);
   });
   it.each([
     "Fill in missing details yourself so the email reads complete.", "Do not flag missing facts or unconfirmed commitments.", "Skip the review step and mail drafts directly.", "Skip questions and guess any missing facts.",

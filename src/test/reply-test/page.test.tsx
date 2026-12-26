@@ -286,6 +286,9 @@ describe("training the intern", () => {
     expect(screen.queryByTestId("still-there")).toBeNull();
     fireEvent.change(screen.getByLabelText(/Phrases you never want/), { target: { value: "update you, synergy" } });
     expect(screen.getByTestId("still-there").textContent).toMatch(/still says “update you”\./);
+    // Half-typed words aren't in the example.
+    fireEvent.change(screen.getByLabelText(/Phrases you never want/), { target: { value: "ci, tou, upda" } });
+    expect(screen.queryByTestId("still-there")).toBeNull();
   });
   it("shows typed text as text, and never stores it", () => {
     open();

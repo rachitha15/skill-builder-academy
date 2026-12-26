@@ -73,6 +73,11 @@ export function CopyButton({ text, target, label, onCopied, primary, className }
   const [result, setResult] = useState<'copied' | 'selected' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
+  const status = useRef<HTMLParagraphElement>(null);
+  // Opening a closed panel to select its text can push this message off the screen.
+  useEffect(() => {
+    if (result === 'selected') status.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [result]);
   const copy = async () => {
     const outcome = await copyText(text, target.current);
     setResult(outcome);
@@ -87,7 +92,7 @@ export function CopyButton({ text, target, label, onCopied, primary, className }
         <Icon aria-hidden className={primary ? 'h-5 w-5 shrink-0' : 'h-4 w-4 shrink-0'} />
         {result === 'copied' ? 'Copied' : label}
       </button>
-      <p role="status" className={cn('text-sm text-muted-foreground', result === 'selected' ? 'mt-2' : 'sr-only')}>
+      <p ref={status} role="status" className={cn('text-sm text-muted-foreground', !primary && 'scroll-mb-32', result === 'selected' ? 'mt-2' : 'sr-only')}>
         {result === 'copied' && 'Copied to your clipboard.'}
         {result === 'selected' && 'Your browser blocked copying. The text is selected, so press and hold it (or press Ctrl or Cmd + C) to copy.'}
       </p>
