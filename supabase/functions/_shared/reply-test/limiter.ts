@@ -4,8 +4,8 @@
 export type LimitDecision = { allowed: true } | { allowed: false; reason: "daily" | "session" | "ip" | "unavailable" };
 
 export interface LiveCallLimiter {
-  /** Reserves one provider attempt. Called before every attempt, repairs included. */
-  reserve(input: { exerciseId: string; clientHash: string }): Promise<LimitDecision>;
+  /** Reserves one provider call. Called before every call. */
+  reserve(input: { sessionId: string; clientHash: string }): Promise<LimitDecision>;
 }
 
 export interface SupabaseLimiterOptions {
@@ -21,7 +21,7 @@ export interface SupabaseLimiterOptions {
 export function createSupabaseLimiter(options: SupabaseLimiterOptions): LiveCallLimiter {
   const doFetch = options.fetch ?? fetch;
   return {
-    async reserve({ exerciseId, clientHash }) {
+    async reserve({ sessionId, clientHash }) {
       try {
         const response = await doFetch(`${options.supabaseUrl}/rest/v1/rpc/reply_test_reserve_call`, {
           method: "POST",
@@ -31,7 +31,7 @@ export function createSupabaseLimiter(options: SupabaseLimiterOptions): LiveCall
             Authorization: `Bearer ${options.serviceRoleKey}`,
           },
           body: JSON.stringify({
-            p_exercise_id: exerciseId,
+            p_exercise_id: sessionId,
             p_client_hash: clientHash,
             p_daily_limit: options.dailyLimit,
             p_session_limit: options.sessionLimit,

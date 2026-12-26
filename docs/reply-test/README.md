@@ -1,8 +1,10 @@
 # The Reply Test: how it works and how to run it
 
-A five-minute exercise at `/reply-test`. A learner reads a fictional work message, sees what an AI-style draft gets wrong, makes one decision, gets an improved reply and leaves with a writing playbook. A second situation is optional.
+A short exercise at `/reply-test`. A learner sees an email AI wrote, taps the line that could get them into trouble, fixes the brief, sees what changes, and leaves with a prompt they can copy. Everything after that is optional.
 
-**Status: curated private preview.** Every example shown today is hand-written and labelled "Curated interactive example". Live generation is written and tested against a fake provider only. It has never called a real model, and it is off.
+**Status: private preview.** The exercise runs entirely in the browser, from hand-written examples. The optional AI step in "Train your AI Intern" is written and tested against a fake provider only. It has never called a real model, and it is off.
+
+`01-PRD.md`, `02-TECH-SPEC.md` and `START-HERE.md` describe version 1. Version 2 replaced the role picker, the second required round, the 750-word playbook and the live scenario generator.
 
 ## Run it
 
@@ -30,7 +32,7 @@ With that running, in a second terminal:
 BASE_URL=http://localhost:4173 node scripts/reply-test-e2e.mjs
 ```
 
-The browser script needs Playwright, which is not a project dependency. Set `SHOT_DIR` to a folder to save screenshots. On a machine without IPv6, add `--host 127.0.0.1` to the preview command and use that address.
+The browser script needs Playwright, which is not a project dependency. Set `SHOT_DIR` to a folder to save screenshots. On a machine without IPv6, add `--host 127.0.0.1` to the preview command and use that address. `node scripts/launch-mode-e2e.mjs` builds and checks launch mode, full mode and the AI step's failures.
 
 The edge function needs Deno:
 
@@ -38,97 +40,80 @@ The edge function needs Deno:
 cd supabase/functions/reply-test && deno check index.ts
 ```
 
-## What a visitor can do
+## What a visitor sees
 
-| Step | What happens |
+| Screen | What happens |
 |---|---|
-| Landing | Seven roles, General office preselected. One tap starts. |
-| Situation | The message, the known and unknown facts, and an AI-style draft labelled "Illustrative AI-style draft (contains intentional weaknesses)". Two problems show first. "Reveal what's off" shows the rest, plus all eight writing habits. |
-| Decision | Two real options and "I'm not sure", then an optional tone and list preference. |
-| Reply | The improved reply, the first draft for comparison, what AI added, what the learner decided, and 2 to 4 explained edits. |
-| Playbook | Copy or download `My-AI-Writing-Playbook.txt`. Built in the browser. |
-| Second situation | A different kind of message for the same role, then an updated playbook. |
+| 1. Would you send this email? | A manager's message, the facts, and a draft with no marks on it. One tap on a line, "I'm not sure" or "Skip" reveals the false promise and labels the clichés. |
+| 2. What do you actually need from your manager? | Four goals. Each has its own feedback and fills in the five-part brief differently. |
+| 3. The result | Before and after, with simulated replies, and who did what: you, the AI, the manager. |
+| 4. Your email prompt | Editable, with one tap to copy. The test ends here. |
+| Train your AI Intern (optional) | Preferences, disliked phrases, own rules and up to two samples become standing instructions of at most 1,500 characters. |
+| Would you send this one? (optional) | A second unmarked draft from another job. 13 to choose from. |
+| Use it on your real email (optional) | How to set it up in ChatGPT or Claude. |
 
-Back, Forward and refresh work at every step. Progress is kept in `sessionStorage` under `untutorial-reply-test`, for that tab only, for up to 12 hours. The course keys in `localStorage` are never read or written.
+A link on the first two screens goes straight to the prompt. Back, Forward and refresh work at every step. Taps are kept in `sessionStorage` under `untutorial-reply-test`, for that tab only, for up to 12 hours. Typed text is kept in memory only, so a refresh clears it. The course keys in `localStorage` are never read or written.
 
-## Routes
-
-| Route | Behaviour |
-|---|---|
-| `/reply-test` | New. Loaded on demand, so other pages don't download it. `noindex`. |
-| All others | Unchanged when `VITE_LAUNCH_MODE` is `full`. It is currently `reply-test`, which closes the courses and links here from the homepage: see [LAUNCH-MODE.md](LAUNCH-MODE.md). |
-
-The build also writes `dist/reply-test/index.html`, so link previews show this page's title and description. If a host ignores that file, the existing SPA rewrite in `vercel.json` (unchanged) still serves the page.
+The page is `noindex`. The build writes `dist/reply-test/index.html` so link previews show this page's own title and description.
 
 ## Where things are
 
 | Path | Contents |
 |---|---|
-| `src/pages/ReplyTest.tsx` | The page; picks curated or live |
-| `src/features/reply-test/` | Screens, state machine, services, playbook, analytics, page metadata |
-| `supabase/functions/_shared/reply-test/` | Contract, scenarios, validators, prompts, signing and limits, shared by browser and server |
-| `supabase/functions/reply-test/` | Edge function entry point (`/round` and `/reply`) |
-| `supabase/migrations/20261225_create_reply_test_limits.sql` | Call counters for live mode |
+| `src/pages/ReplyTest.tsx` | The page |
+| `src/features/reply-test/` | Screens, state machine, history, analytics, page metadata |
+| `supabase/functions/_shared/reply-test/challenge.ts` | The main situation, every branch, the prompt card |
+| `supabase/functions/_shared/reply-test/checks.ts` | The 13 optional situations |
+| `supabase/functions/_shared/reply-test/style.ts` | Builds instructions and samples from templates, and checks model output |
+| `supabase/functions/_shared/reply-test/taxonomy.ts` | The eight AI writing habits |
+| `supabase/functions/reply-test/` | Edge function entry point (`/style`) |
+| `supabase/migrations/20261225_create_reply_test_limits.sql` | Call counters for the AI step |
 | `src/test/reply-test/`, `scripts/reply-test-e2e.mjs` | Tests |
 
-Existing files changed: `src/App.tsx` (one lazy route with its own error screen), `vite.config.ts` (one build plugin), `supabase/config.toml` (one function entry), `CLAUDE.md` (one section). New at the root: `.env.example`.
+Prompt version: `style-v1`. Change it whenever the prompt in `prompts.ts` changes.
 
-**Versions:** round prompt `round-v2`, reply prompt `reply-v2`, schema version 1, every scenario template version 1.
+## The optional AI step
 
-**Coverage:** 14 scenarios (seven roles, two rounds) and 126 hand-written replies (three decisions, three tones each). Every one goes through the same validators as model output.
+Without it, "Train your AI Intern" builds everything in the browser and says so. With it, someone who pastes a sample can also press **Send to Groq and personalize**. The button and the text above it name the provider. Nothing is sent before that press.
 
-## Live mode
+One press makes at most one model call, with no retry. The model returns style rules and a sample reply. The standing instructions are always assembled by our own code, so the model can't remove the rule against sending without approval.
 
-The page calls the server only if `VITE_REPLY_TEST_LIVE=true` at build time. The server calls a model only if **all** of these are set and valid; otherwise it returns curated content.
+The browser shows the option only if `VITE_REPLY_TEST_STYLE_PROVIDER` is `groq` or `anthropic` at build time. The server calls a model only if **all** of these are set and valid:
 
 | Secret | Meaning |
 |---|---|
 | `REPLY_TEST_MODE` | `live` |
-| `REPLY_TEST_PROVIDER` | `anthropic` (the only adapter) |
-| `REPLY_TEST_MODEL` | Your choice. There is no default. |
+| `REPLY_TEST_PROVIDER` | `groq` or `anthropic`. Must match the browser's setting, or the server refuses. |
+| `REPLY_TEST_MODEL` | Defaults to `openai/gpt-oss-20b` for Groq. Required for Anthropic. |
 | `REPLY_TEST_API_KEY` | A dedicated personal key. The courses' `ANTHROPIC_API_KEY` is deliberately not used. |
-| `REPLY_TEST_SIGNING_SECRET` | At least 32 random characters. Also required for curated answers from the server. |
-| `REPLY_TEST_DAILY_LIVE_CALLS` | Total provider attempts per UTC day |
+| `REPLY_TEST_HASH_SECRET` | At least 32 random characters |
+| `REPLY_TEST_DAILY_LIVE_CALLS` | Total model calls per UTC day |
 
-Optional, with defaults: `REPLY_TEST_SESSION_MAX_LIVE_CALLS` (6, also the maximum), `REPLY_TEST_IP_HOURLY_LIVE_CALLS` (20), `REPLY_TEST_MODEL_TIMEOUT_MS` (12000), `REPLY_TEST_MAX_ROUND_OUTPUT_TOKENS` (1600), `REPLY_TEST_MAX_REPLY_OUTPUT_TOKENS` (900), `REPLY_TEST_EFFORT` (`low`; use `none` for a model that doesn't accept it), `REPLY_TEST_ALLOWED_ORIGINS` (exact extra origins, comma separated, for a preview site).
+Optional, with defaults: `REPLY_TEST_SESSION_MAX_LIVE_CALLS` (3), `REPLY_TEST_IP_HOURLY_LIVE_CALLS` (10), `REPLY_TEST_MODEL_TIMEOUT_MS` (12000), `REPLY_TEST_MAX_OUTPUT_TOKENS` (1200), `REPLY_TEST_EFFORT` (`low`; `none` leaves it out), `REPLY_TEST_ALLOWED_ORIGINS` (exact extra origins, comma separated, for a preview site).
 
 Set these with `supabase secrets set`. Never put them in `.env`: that file is committed, and `VITE_` values ship to the browser.
 
 ### Turning it on for a private pilot
 
-1. Choose a model and a budget. Set a monthly spend limit on the provider account as a second line of defence.
-2. Apply the migration, set the secrets, and deploy the function with `supabase functions deploy reply-test`. Merging this branch does none of these.
-3. Add the preview site to `REPLY_TEST_ALLOWED_ORIGINS`, and build it with `VITE_REPLY_TEST_LIVE=true`.
-4. Do the live evaluation in section 7 of the spec: at least three roles, one non-technical, checked by a person. Any invented fact blocks launch.
-5. Watch the logs for `truncated` and `model_timeout`. Models that think before answering spend part of the output limit on it, so 1600 and 900 tokens may be too low.
+1. Read Groq's current [rate limits](https://console.groq.com/docs/rate-limits) and data retention terms. Neither could be opened from the build environment, and search results disagreed about the free limits. Set the daily cap below the real free limit.
+2. Apply the migration, set the secrets, and deploy with `supabase functions deploy reply-test`. Merging this branch does none of these.
+3. Add the preview site to `REPLY_TEST_ALLOWED_ORIGINS`, and build it with `VITE_REPLY_TEST_STYLE_PROVIDER=groq`.
+4. Try at least ten invented samples and read every result. Check that nothing from a sample is repeated and no fact is made up.
+5. Watch the logs for `invalid_output`, `model_truncated` and `model_timeout`.
 
-**Worst-case daily cost** is `REPLY_TEST_DAILY_LIVE_CALLS` × (about 2,500 input tokens + 1,600 output tokens) at your model's price. The input figure is an estimate; the logs record real token counts.
+### Limits and failures
 
-### How spending is limited
+Each call first reserves a slot in Postgres against three limits at once: per day, per visit and per address per hour. If the database can't answer, no call is made. The daily limit is the real protection: visit IDs and forwarded addresses can be faked, so the other two only slow abuse down.
 
-Each provider attempt, repairs included, first reserves a slot in Postgres against three limits at once: per day, per exercise and per address per hour. If the database can't answer, no call is made. A request makes at most two attempts inside one 12-second deadline. The day limit is the real protection: exercise IDs and forwarded addresses can be faked, so the other two only slow abuse down.
+If the key is missing, a limit is reached, or the model times out, fails, returns broken JSON or makes up facts, the page says so and keeps the version built in the browser.
 
-### What happens when something fails
-
-Provider errors, timeouts, refusals, invalid output and reached limits all return curated content with its label. A live situation stays on screen even if only the reply fails. If the server can't be reached, the page keeps every choice and offers one retry or the curated example.
+Every sample reply is checked in the server and again in the browser. The checks reject new times or numbers, promises for Finance, invented actions, links, and names or five-word runs copied from the learner's sample. They can't prove that a reply is good, or catch every name, so read some before a wider launch.
 
 ## Privacy
 
-- No login, no text box, no email access, nothing sent.
-- In curated mode the exercise makes no request of its own. The site's existing Vercel page-view script and Google Fonts load here as on every other page.
-- Exercise analytics are off. If `VITE_REPLY_TEST_ANALYTICS=true`, 15 named events carry fixed labels and a random exercise ID through the existing Vercel Analytics package, never message text. Update the privacy notice first.
-- Live mode sends only synthetic scenario text and the chosen options to the provider. Check that provider's retention terms before launch.
-- Server logs hold operation, outcome, template, versions, token counts and a coarse duration. Counters hold a daily-changing keyed hash of the address. Old counters are deleted (at most 2 days) the next time a call is reserved. Log retention follows your Supabase plan; the spec suggests 30 days.
-
-## Decisions that differ from the spec
-
-- **Limits return labelled curated content (200), not 429.** The learner can carry on without an error screen.
-- **The optional "What bothered you most?" tap is not built.** It would add a step before the main decision.
-- **Origins, not just same-origin.** The function runs on Supabase's domain, so it uses an exact allowlist.
-- **The function skips Supabase's JWT check,** like the other functions here, because there is no login. Origin checks don't stop scripts; the caps do.
-
-## Limits of the checks
-
-The validators catch wrong quotes, invented times and amounts, claims that something was already done, and promises nobody controls. They can't prove a live reply is true. That is why live mode needs human review first.
-
-In a one-off check with hand-written samples, they accepted 53 of 57 good replies and caught 19 of 21 bad ones. A wrongly rejected reply is replaced by a curated one. The two bad replies that got through were an implied promise ("it can go into this week's payment run") and an untested reassurance ("it should work fine"), so look for those when reviewing live output.
+- The exercise makes no request of its own. The site's existing Vercel page-view script and Google Fonts load here as on every other page.
+- Untutorial never connects to anyone's email. The setup guide points people to their own AI account.
+- Typed text is never stored, logged or sent to analytics. It leaves the browser only through the AI step above.
+- Exercise analytics are off. If `VITE_REPLY_TEST_ANALYTICS=true`, named events carry fixed labels through the existing Vercel Analytics package, with no ID and no text. Update the privacy notice first.
+- Server logs hold operation, outcome, versions, token counts and a coarse duration. Counters hold a daily-changing keyed hash of the address. Counters more than 2 days old are deleted the next time a call is reserved.
+- The function skips Supabase's JWT check, like the others here, because there is no login.

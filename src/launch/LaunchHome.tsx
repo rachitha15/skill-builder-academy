@@ -1,22 +1,14 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { primaryButton } from '@/features/reply-test/components/ui';
+import { CHALLENGE } from '@/features/reply-test/core';
 import { cn } from '@/lib/utils';
 import { LaunchShell } from './LaunchShell';
 
-/** From the General office example. A test checks that these still match it. */
-export const HOME_EXAMPLE = {
-  asked: 'Can we close this today? I need to update the team.',
-  before: "I'll ensure we deliver the final version tomorrow morning.",
-  after: "I'll update you by 10 AM tomorrow.",
-  why: "You can promise an update at 10. You can't promise when Finance will confirm the figures.",
-};
-
 const STEPS = [
-  ['Read a work message', 'Pick your kind of work. Every example is fictional.'],
-  ['See what the AI-style draft gets wrong', 'Some of it is style. Some of it could get you into trouble.'],
-  ['Decide what to say', 'You make the call, then see the reply that follows from it.'],
-  ['Keep a writing playbook', 'Copy it into the AI tool you already use.'],
+  ['Find the line that could get you into trouble', 'One tap. Some of the draft is only annoying. One line isn’t.'],
+  ['Fix the brief', 'Say what you actually need, and see how the reply changes.'],
+  ['Take the prompt', 'Copy it into the AI tool you already use.'],
 ];
 
 export function LaunchHome() {
@@ -30,28 +22,26 @@ export function LaunchHome() {
               AI wrote your email. Would you send it?
             </h1>
             <p className="mt-5 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
-              A short exercise in using AI for work emails without sounding fake or promising things you can’t deliver.
+              One polished draft. One line that could get you into trouble. Find it, fix the brief, and keep a prompt you can use today.
             </p>
             <Link to="/reply-test" className={cn(primaryButton, 'mt-8 w-full px-8 text-lg sm:w-auto')}>
               Try the Reply Test <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
             </Link>
-            <p className="mt-3 text-sm text-muted-foreground">About five minutes. Free, no sign-up.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Free. No sign-up, no typing.</p>
           </div>
 
+          {/* Unmarked on purpose: finding the problem is the test. */}
           <figure className="rounded-lg border border-border bg-card p-5 sm:p-6">
             <figcaption className="text-sm text-muted-foreground">Your manager asks:</figcaption>
-            <p className="mt-1 text-lg leading-relaxed">“{HOME_EXAMPLE.asked}”</p>
-            <dl className="mt-6 space-y-5 border-t border-border pt-5">
-              <div>
-                <dt className="text-sm font-semibold text-muted-foreground">An AI-style draft says</dt>
-                <dd className="mt-1 leading-relaxed text-foreground/80 line-through decoration-destructive decoration-2">{HOME_EXAMPLE.before}</dd>
+            <p className="mt-1 text-lg leading-relaxed">“{CHALLENGE.incoming}”</p>
+            <div className="mt-5 border-t border-border pt-5">
+              <p className="text-sm text-muted-foreground">AI suggests:</p>
+              <div className="mt-2 space-y-2 leading-relaxed">
+                {CHALLENGE.draft.lines.map((line) => (
+                  <p key={line.id}>{line.label && <>• <strong>{line.label}:</strong> </>}{line.text}</p>
+                ))}
               </div>
-              <div>
-                <dt className="text-sm font-semibold text-primary">A better reply says</dt>
-                <dd className="mt-1 text-lg leading-relaxed">{HOME_EXAMPLE.after}</dd>
-              </div>
-            </dl>
-            <p className="mt-5 text-sm leading-relaxed text-muted-foreground">{HOME_EXAMPLE.why}</p>
+            </div>
           </figure>
         </div>
 

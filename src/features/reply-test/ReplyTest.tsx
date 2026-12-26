@@ -1,208 +1,168 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Loader2, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Analytics } from './analytics';
-import { DecisionAndTone } from './components/DecisionAndTone';
-import { LandingRolePicker } from './components/LandingRolePicker';
-import { PlaybookExport } from './components/PlaybookExport';
-import { RevealAndCompare } from './components/RevealAndCompare';
-import { ScenarioAndDraft } from './components/ScenarioAndDraft';
-import { ModeBadge, Panel, focusRing, primaryButton, secondaryButton } from './components/ui';
-import { buildPlaybook } from './playbook';
-import type { ReplyTestService } from './service';
-import { positionOf } from './state-machine';
-import { useStickyBarClearance } from './use-sticky-bar-clearance';
+import { BlindCheck } from './components/BlindCheck';
+import { Consequence } from './components/Consequence';
+import { ImproveBrief } from './components/ImproveBrief';
+import { PromptCard } from './components/PromptCard';
+import { SetupGuide } from './components/SetupGuide';
+import { SpotTheLine } from './components/SpotTheLine';
+import { TrainIntern } from './components/TrainIntern';
+import { CopyButton, ScreenHeading, focusRing, primaryButton, secondaryButton } from './components/ui';
+import { CHALLENGE, PROMPT_CARD } from './core';
+import { feedbackFor } from './feedback';
+import { newId } from './new-id';
+import type { Answer } from './state-machine';
+import { CARD, SKIP, UNSURE, verdictFor } from './state-machine';
+import type { StyleDraft } from './style-draft';
+import { EMPTY_STYLE, instructionsOf } from './style-draft';
+import type { Stylist } from './stylist';
 import { useReplyTest } from './use-reply-test';
+import { useStickyBarClearance } from './use-sticky-bar-clearance';
 
-const STEP_NAMES = ['The situation', 'Your decision', 'Your reply', 'Your playbook'];
+const STEP_NAMES = ['Spot the problem', 'Fix the brief', 'See what changes', 'Take the prompt'];
 
-export function ReplyTest({ service, analytics }: { service: ReplyTestService; analytics: Analytics }) {
-  const test = useReplyTest(service, analytics);
-  const { state, dispatch, screen, roundNumber, slot, track } = test;
-  const { pending, error, position } = state;
-  const [expandedRounds, setExpandedRounds] = useState<Record<string, boolean>>({});
-  const roundKey = `${state.exerciseId}:${roundNumber}`;
+export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; analytics: Analytics }) {
+  const test = useReplyTest(analytics);
+  const { state, screen } = test;
+  const { position, answer, goal, check } = state;
   const main = useRef<HTMLElement>(null);
+  const promptBox = useRef<HTMLTextAreaElement>(null);
+  const instructionsBox = useRef<HTMLTextAreaElement>(null);
+  // Typed text lives here only: it survives moving between screens, not a refresh.
+  const [prompt, setPrompt] = useState(PROMPT_CARD);
+  const [style, setStyle] = useState<StyleDraft>(EMPTY_STYLE);
+  const [sessionId] = useState(newId);
+  const styleGoal = goal ?? 'decide';
 
   // New screen: start at the top and tell screen readers where they are.
-  const previous = useRef(position);
+  const view = `${position}:${check.id}`;
+  const previous = useRef(view);
   useEffect(() => {
-    if (previous.current === position) return;
-    previous.current = position;
+    if (previous.current === view) return;
+    previous.current = view;
     window.scrollTo(0, 0);
     main.current?.querySelector<HTMLElement>('[data-screen-heading]')?.focus({ preventScroll: true });
-  }, [position]);
+  }, [view]);
 
-  // The main button stays put while its job changes, so the second tap of a double tap
-  // would skip a screen, or pick an answer on the new one. Both ignore the pointer
-  // briefly after each change.
+  // Buttons and lines change under the finger, so the second tap of a double tap could
+  // answer or skip something on the new screen. Ignore the pointer briefly after each change.
+  const stage = `${view}:${answer !== null}:${check.answer !== null}`;
   const [settling, setSettling] = useState(false);
-  const settledAt = useRef(position);
+  const settledAt = useRef(stage);
   useLayoutEffect(() => {
-    if (settledAt.current === position) return;
-    settledAt.current = position;
+    if (settledAt.current === stage) return;
+    settledAt.current = stage;
     setSettling(true);
     const timer = setTimeout(() => setSettling(false), 450);
     return () => clearTimeout(timer);
-  }, [position]);
+  }, [stage]);
 
   const bar = useRef<HTMLDivElement>(null);
   useStickyBarClearance(bar);
 
-  const errorPanel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (error) errorPanel.current?.focus();
-  }, [error]);
-
-  const reply = slot?.reply ?? null;
-  const playbook = useMemo(
-    () =>
-      slot && reply
-        ? buildPlaybook({
-            toneId: reply.toneId,
-            preferProse: reply.preferProse,
-            decisionId: reply.decisionId,
-            decisionLabel: slot.round.options.find((o) => o.id === reply.decisionId)?.label ?? '',
-            scenarioType: slot.round.scenario.scenarioType,
-            reply: reply.content,
-            earlierLesson: roundNumber === 2 ? state.rounds[1]?.reply?.content.transferLesson : undefined,
-          })
-        : null,
-    [reply, roundNumber, slot, state.rounds],
+  const restart = () => {
+    setPrompt(PROMPT_CARD);
+    setStyle(EMPTY_STYLE);
+    test.restart();
+  };
+  const wide = cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words');
+  const pass = (onAnswer: (a: Answer) => void) => (
+    <>
+      <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => onAnswer(UNSURE)}>I’m not sure</button>
+      <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => onAnswer(SKIP)}>Skip</button>
+    </>
   );
-
-  const busy = pending !== null;
-  // Says where the content on this screen came from. The playbook is always built locally.
-  const shownMode = screen === 'reveal' ? reply?.mode : screen === 'playbook' ? undefined : slot?.mode;
-  const primary = {
-    landing: { label: 'Try the Reply Test', busyLabel: 'Setting up your example', onClick: () => test.start() },
-    scenario: { label: 'Make it better', busyLabel: '', onClick: () => test.goTo(position + 1) },
-    decision: { label: 'Show my improved reply', busyLabel: 'Improving your reply', onClick: () => test.submitDecision() },
-    reveal: { label: 'Get my writing playbook', busyLabel: '', onClick: () => test.goTo(position + 1) },
-    playbook:
-      roundNumber === 1
-        ? { label: 'Try it on another situation', busyLabel: 'Setting up your next situation', onClick: () => test.startTransfer() }
-        : { label: 'Start over with another role', busyLabel: '', onClick: test.restart },
-  }[screen];
-  const needsDecision = screen === 'decision' && !slot?.decisionId;
+  const toCard = <button type="button" className={wide} onClick={test.back}>Back to my prompt</button>;
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <nav aria-label="Site" className="border-b border-border/50">
-        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4 px-4 py-1 sm:px-6">
           <Link to="/" aria-label="Untutorial home" className={cn('inline-flex min-h-11 items-center rounded font-display text-lg font-bold text-foreground', focusRing)}>
             un<span className="text-primary">tutorial</span>
           </Link>
-          {position > 0 && (
-            <button type="button" onClick={test.restart} className={cn('inline-flex min-h-11 items-center gap-2 rounded px-2 text-sm text-muted-foreground transition-colors hover:text-foreground', focusRing)}>
+          {(position > 0 || answer !== null) && (
+            <button type="button" onClick={restart} className={cn('inline-flex min-h-11 items-center gap-2 rounded px-2 text-sm text-muted-foreground transition-colors hover:text-foreground', focusRing)}>
               <RotateCcw aria-hidden className="h-4 w-4" /> Start over
             </button>
           )}
         </div>
       </nav>
 
-      <main ref={main} className={cn('mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-10', settling && 'pointer-events-none')}>
-        {position > 0 && (
-          <div className="mb-6">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">
-                {roundNumber === 2 && 'Second situation · '}Step {((position - 1) % 4) + 1} of 4: {STEP_NAMES[(position - 1) % 4]}
-              </p>
-              {shownMode && <ModeBadge mode={shownMode} />}
-            </div>
-            <div aria-hidden className="grid grid-cols-4 gap-1.5">
-              {STEP_NAMES.map((name, i) => <span key={name} className={cn('h-1 rounded-full forced-color-adjust-none', i <= (position - 1) % 4 ? 'bg-primary forced-colors:bg-[Highlight]' : 'bg-muted forced-colors:bg-[GrayText]')} />)}
-            </div>
+      <main ref={main} className={cn('mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-4 sm:px-6 sm:pt-8', settling && 'pointer-events-none')}>
+        {position <= CARD && (
+          <div aria-hidden className="mb-4 grid grid-cols-4 gap-1.5">
+            {STEP_NAMES.map((name, i) => <span key={name} className={cn('h-1 rounded-full forced-color-adjust-none', i <= position ? 'bg-primary forced-colors:bg-[Highlight]' : 'bg-muted forced-colors:bg-[GrayText]')} />)}
           </div>
         )}
+        {position <= CARD && <p className="sr-only">Step {position + 1} of 4: {STEP_NAMES[position]}</p>}
 
-        {error && (
-          <div ref={errorPanel} tabIndex={-1} role="alert" className="mb-6 rounded-lg border border-destructive/60 bg-destructive/10 p-4 outline-none">
-            <p className="font-semibold">{error.message}</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              {error.op === 'reply'
-                ? 'You can carry on with a curated reply for this same situation and decision.'
-                : 'You can carry on with a curated example for the same role.'}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={secondaryButton} disabled={busy} onClick={() => test.recover('curated')}>Use the curated example</button>
-              {error.failures < 2 && error.code !== 'EXPIRED_ROUND' && (
-                <button type="button" className={secondaryButton} disabled={busy} onClick={() => test.recover('retry')}>Try again</button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {screen === 'landing' && <LandingRolePicker roleId={state.roleId} onRole={(roleId) => dispatch({ type: 'SET_ROLE', roleId })} disabled={busy} />}
-        {screen === 'scenario' && slot && (
-          <ScenarioAndDraft
-            key={position}
-            round={slot.round}
-            expanded={!!expandedRounds[roundKey]}
-            onExpand={() => {
-              setExpandedRounds((e) => ({ ...e, [roundKey]: true }));
-              track('audit_expanded', { roundNumber });
-            }}
-          />
-        )}
-        {screen === 'decision' && slot && (
-          <DecisionAndTone
-            key={position}
-            round={slot.round}
-            decisionId={slot.decisionId}
-            toneId={slot.toneId}
-            preferProse={slot.preferProse}
-            disabled={busy}
-            onDecision={(decisionId) => dispatch({ type: 'SET_DECISION', decisionId })}
-            onTone={(toneId) => dispatch({ type: 'SET_TONE', toneId })}
-            onProse={(preferProse) => dispatch({ type: 'SET_PROSE', preferProse })}
-          />
-        )}
-        {screen === 'reveal' && slot && reply && <RevealAndCompare key={position} round={slot.round} reply={reply} isTransfer={roundNumber === 2} />}
-        {screen === 'playbook' && playbook && (
+        {screen === 'spot' && (
           <>
-            <PlaybookExport
-              key={position}
-              playbook={playbook}
-              onCopied={() => track('playbook_copied', { roundNumber })}
-              onDownloaded={() => track('playbook_downloaded', { roundNumber })}
-              onUseful={analytics.enabled ? (usefulness) => track('usefulness_selected', { roundNumber, usefulness }) : undefined}
+            <ScreenHeading>Would you send this email?</ScreenHeading>
+            <SpotTheLine
+              key={state.startedAt}
+              situation={CHALLENGE}
+              answer={answer}
+              onAnswer={test.answer}
+              feedback={answer === null ? null : feedbackFor(verdictFor(answer, CHALLENGE.draft), CHALLENGE.draft.risk.noun)}
             />
-            {roundNumber === 1 && (
-              <Panel className="mt-6">
-                <h2 className="font-bold">See if it sticks</h2>
-                <p className="mt-1 leading-relaxed text-muted-foreground">Try the same approach on a different kind of message, with a new decision to make. It takes about two minutes.</p>
-              </Panel>
-            )}
-            {roundNumber === 2 && state.rounds[1]?.reply && (
-              <button type="button" className={cn(secondaryButton, 'mt-6 w-full')} onClick={() => test.goTo(positionOf(1, 'playbook'))}>See my first playbook</button>
-            )}
           </>
+        )}
+        {screen === 'brief' && <ImproveBrief goal={goal} onGoal={test.chooseGoal} />}
+        {screen === 'result' && goal && answer !== null && <Consequence goal={goal} verdict={verdictFor(answer, CHALLENGE.draft)} />}
+        {screen === 'card' && <PromptCard goal={goal} value={prompt} onChange={setPrompt} target={promptBox} onOpen={test.open} />}
+        {screen === 'style' && (
+          <TrainIntern
+            value={style}
+            goal={styleGoal}
+            onChange={setStyle}
+            stylist={stylist}
+            sessionId={sessionId}
+            target={instructionsBox}
+            onPersonalized={(method) => analytics.track('style_personalized', { method })}
+          />
+        )}
+        {screen === 'check' && <BlindCheck id={check.id} answer={check.answer} onAnswer={test.answerCheck} onPick={test.pickCheck} />}
+        {screen === 'setup' && (
+          <SetupGuide instructions={instructionsOf(style, styleGoal)} onCopied={() => analytics.track('workflow_copied')} onOpenStyle={() => test.open('style')} />
+        )}
+
+        {(screen === 'spot' || screen === 'brief') && !state.skippedToCard && (
+          <button type="button" onClick={test.skipToCard} className={cn('mt-6 inline-flex min-h-11 items-center rounded text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>
+            Just want the prompt? Go straight to it
+          </button>
         )}
       </main>
 
       {/* Sticky only when there's height to spare: not in landscape or with very large text. */}
       <div ref={bar} className="z-10 border-t border-border bg-background/95 backdrop-blur-sm [@media(min-height:30em)]:sticky [@media(min-height:30em)]:bottom-0">
-        <div className="mx-auto max-w-2xl px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
-          <div className="flex flex-wrap gap-3">
-            {position > 0 && (
-              <button type="button" onClick={test.back} aria-label="Back" className={cn(secondaryButton, 'min-h-12 px-4')}>
-                <ArrowLeft aria-hidden className="h-5 w-5" /> <span className="hidden sm:inline">Back</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={primary.onClick}
-              disabled={busy || needsDecision}
-              className={cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words', settling && 'pointer-events-none')}
-            >
-              {busy ? <><Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" /> {primary.busyLabel}</> : needsDecision ? 'Choose an option to continue' : <>{primary.label} <ArrowRight aria-hidden className="h-5 w-5 shrink-0" /></>}
+        <div className={cn('mx-auto flex max-w-2xl flex-wrap items-start gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6', settling && 'pointer-events-none')}>
+          {position > 0 && (
+            <button type="button" onClick={test.back} aria-label="Back" className={cn(secondaryButton, 'min-h-12 px-4')}>
+              <ArrowLeft aria-hidden className="h-5 w-5" /> <span className="hidden sm:inline">Back</span>
             </button>
-          </div>
+          )}
+          {screen === 'spot' && (answer === null ? pass(test.answer) : <Next onClick={test.next}>Fix the brief</Next>)}
+          {screen === 'brief' && (goal ? <Next onClick={test.next}>See what changes</Next> : <button type="button" disabled className={wide}>Pick one to continue</button>)}
+          {screen === 'result' && <Next onClick={test.next}>Take the prompt</Next>}
+          {screen === 'card' && <CopyButton primary className="min-w-0 flex-1 basis-40" text={prompt} target={promptBox} label="Copy the prompt" onCopied={() => analytics.track('card_copied')} />}
+          {screen === 'style' && <CopyButton primary className="min-w-0 flex-1 basis-40" text={instructionsOf(style, styleGoal)} target={instructionsBox} label="Copy my instructions" onCopied={() => analytics.track('style_copied')} />}
+          {screen === 'check' && (check.answer === null ? pass(test.answerCheck) : toCard)}
+          {screen === 'setup' && toCard}
         </div>
       </div>
-      <p role="status" className="sr-only">{busy ? `${primary.busyLabel}. This can take a few seconds.` : ''}</p>
     </div>
+  );
+}
+
+function Next({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button type="button" onClick={onClick} className={cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words')}>
+      {children} <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
+    </button>
   );
 }

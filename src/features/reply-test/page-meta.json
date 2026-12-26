@@ -1,8 +1,8 @@
 {
   "indexable": false,
   "replyTest": {
-    "title": "The Reply Test: write better work emails with AI | Untutorial",
-    "description": "Try a realistic workplace situation, make one decision and take home your own AI writing playbook. About five minutes. Free, no sign-up.",
+    "title": "The Reply Test: would you send this email? | Untutorial",
+    "description": "AI wrote a polished work email. One line could get you into trouble. Find it, then take a prompt that writes better ones. Free, no sign-up.",
     "url": "https://untutorial.in/reply-test"
   },
   "site": {
@@ -12,7 +12,7 @@
   },
   "launchSite": {
     "title": "Untutorial: would you send the email AI wrote?",
-    "description": "The Reply Test is a short exercise in using AI for work emails without sounding fake or overpromising. About five minutes. Free, no sign-up.",
+    "description": "The Reply Test: find the line in an AI-written email that could get you into trouble, then take a prompt that writes better ones. Free, no sign-up.",
     "url": "https://untutorial.in",
     "image": "https://untutorial.in/og-reply-test.png"
   }

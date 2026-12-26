@@ -40,4 +40,4 @@ npm test
 node scripts/launch-mode-e2e.mjs
 ```
 
-The second one builds launch, launch with live personalisation, and full versions, then checks them in a browser: the homepage, every kind of course address, an anonymous run through both situations, live-service failures at both steps, and the full site.
+The second one builds launch, launch with the optional AI step, and full versions, then checks them in a browser: the homepage, every kind of course address, an anonymous run through the whole test, every way the AI step can fail, and the full site.

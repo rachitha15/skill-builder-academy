@@ -3,10 +3,9 @@ import path from "node:path";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FullApp from "@/App";
-import { curatedReply, curatedRound } from "@/features/reply-test/service";
+import { CHALLENGE, STYLE_PATTERNS } from "@/features/reply-test/core";
 import LaunchApp from "@/launch/LaunchApp";
 import { hasSavedCourse } from "@/launch/CoursesComingSoon";
-import { HOME_EXAMPLE } from "@/launch/LaunchHome";
 import { parseLaunchMode } from "@/launch/launch-mode";
 import { renderLaunchHtml } from "@/launch/launch-site";
 
@@ -50,12 +49,14 @@ describe("launch mode", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("home quotes the real exercise", () => {
-    const { round } = curatedRound({ roleId: "general", roundNumber: 1 });
-    expect(round.scenario.incoming).toContain(HOME_EXAMPLE.asked);
-    expect(round.baseline).toContain(HOME_EXAMPLE.before);
-    const reply = curatedReply({ round: { mode: "curated", round, roundToken: null }, decisionId: "a", toneId: "direct_professional", preferProse: true });
-    expect(reply.content.improvedReply.toLowerCase()).toContain(HOME_EXAMPLE.after.toLowerCase());
+  it("home shows the real draft without giving the answer away", () => {
+    visit(LaunchApp, "/");
+    const text = document.querySelector("main")!.textContent!;
+    expect(text).toContain(CHALLENGE.incoming);
+    for (const line of CHALLENGE.draft.lines) expect(text).toContain(line.text);
+    for (const hint of [CHALLENGE.draft.risk.explanation, ...CHALLENGE.draft.lines.map((l) => l.note), ...Object.values(STYLE_PATTERNS).map((p) => p.label)]) if (hint) expect(text).not.toContain(hint);
+    expect(document.querySelector("main figure mark, main figure [class*=destructive], main figure [class*=primary]")).toBeNull();
+    expect(text).not.toMatch(/minute|seconds/i);
   });
 
   it.each(COURSE_URLS)("%s shows the coming-soon page at the same address", (url) => {
@@ -74,7 +75,7 @@ describe("launch mode", () => {
 
   it("opens the Reply Test and the survey", async () => {
     visit(LaunchApp, "/reply-test");
-    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 })).textContent).toMatch(/Can AI make you better/);
+    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 })).textContent).toMatch(/Would you send this email/);
     cleanup();
     visit(LaunchApp, "/survey");
     expect((await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 })).textContent).toMatch(/AI at Work/);

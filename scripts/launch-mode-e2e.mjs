@@ -55,41 +55,42 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 };
-/** Uses the curated example whenever the live service has failed. Returns how often that happened. */
-async function past(page, target) {
-  const fallback = button(page, 'Use the curated example');
-  await target.or(fallback).first().waitFor();
-  if (!(await fallback.isVisible())) return 0;
-  await fallback.click();
-  await target.waitFor();
-  return 1;
-}
-/** From the exercise's first screen to the end of the second situation. */
+const title = (page, name) => page.getByRole('heading', { level: 1, name, exact: true });
+/** The whole challenge, then the optional second draft. Returns what was on screen. */
 async function complete(page) {
-  let fallbacks = 0;
-  const round = async () => {
-    fallbacks += await past(page, button(page, 'Make it better'));
-    await button(page, 'Make it better').click();
-    await page.locator('input[name="decision"]').first().check();
-    await button(page, 'Show my improved reply').click();
-    fallbacks += await past(page, page.getByTestId('improved-reply'));
-    const reply = await page.getByTestId('improved-reply').innerText();
-    await button(page, 'Get my writing playbook').click();
-    await page.getByTestId('playbook').waitFor();
-    return reply;
-  };
-  await button(page, 'Try the Reply Test').click();
-  const first = await round();
-  const firstFallbacks = fallbacks;
-  await button(page, 'Try it on another situation').click();
-  const second = await round();
-  return { fallbacks, firstFallbacks, done: first.length > 80 && second.length > 80 && first !== second };
+  await title(page, 'Would you send this email?').waitFor();
+  await page.getByTestId('draft').getByRole('button', { name: /Finance will confirm/ }).click();
+  const caught = await page.getByTestId('feedback').innerText();
+  await button(page, 'Fix the brief').click();
+  await page.getByRole('radio').nth(1).check();
+  await button(page, 'See what changes').click();
+  const reply = await page.getByTestId('improved-reply').innerText();
+  await button(page, 'Take the prompt').click();
+  await title(page, 'Your email prompt').waitFor();
+  const prompt = await page.getByLabel('Edit it if you like').inputValue();
+  await page.getByRole('button', { name: /Try one more/ }).click();
+  await button(page, 'I’m not sure').click();
+  const better = await page.getByTestId('better-reply').innerText();
+  await button(page, 'Back to my prompt').click();
+  await title(page, 'Your email prompt').waitFor();
+  return /You caught the risky promise yourself/.test(caught) && /three completed sections or postpone/.test(reply) && /Never invent facts/.test(prompt) && better.length > 80;
+}
+const SAMPLE = 'Hi Zorblax,\n\nThe kettle order is late. I would rather swap the supplier than wait. Can you say yes by lunch?\n\nPim';
+/** From the prompt to a pressed "Send to Groq", with a check just before that nothing has left the page. */
+async function personalize(page, backend) {
+  await page.getByRole('button', { name: /Train your AI Intern/ }).click();
+  await page.getByText('Add your own rules or writing').click();
+  await page.getByLabel('A short email you wrote').fill(SAMPLE);
+  await page.waitForTimeout(150);
+  const quietUntilAsked = backend.length === 0 && (await page.getByText(/go through our server to Groq/).isVisible());
+  await button(page, 'Send to Groq and personalize').click();
+  return quietUntilAsked;
 }
 
 try {
-  const launch = await site('launch', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_LIVE: 'false' });
-  const live = await site('launch-live', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_LIVE: 'true' });
-  const full = await site('full', { VITE_LAUNCH_MODE: 'full', VITE_REPLY_TEST_LIVE: 'false' });
+  const launch = await site('launch', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_STYLE_PROVIDER: '' });
+  const live = await site('launch-ai', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_STYLE_PROVIDER: 'groq' });
+  const full = await site('full', { VITE_LAUNCH_MODE: 'full', VITE_REPLY_TEST_STYLE_PROVIDER: '' });
   browser = await chromium.launch();
 
   // --- What ships
@@ -115,8 +116,7 @@ try {
     check('homepage does not mention courses', !/course|module|playbooks with AI/i.test(await page.locator('body').innerText()));
     await page.getByRole('link', { name: 'Try the Reply Test' }).click();
     await page.waitForURL('**/reply-test');
-    const { done, fallbacks } = await complete(page);
-    check('anonymous visitor completes both situations from the homepage', done && fallbacks === 0);
+    check('anonymous visitor completes the challenge and the second draft from the homepage', await complete(page));
     check('that visit made no backend request at all', backend.length === 0, backend.join(' '));
     check('that visit left nothing in localStorage or cookies', (await page.evaluate(() => localStorage.length)) === 0 && (await context.cookies()).length === 0);
     await page.getByRole('link', { name: 'Untutorial home' }).click();
@@ -148,41 +148,43 @@ try {
     await context.close();
   }
 
-  // --- Live personalisation switched on, with every kind of failure
+  // --- The AI option switched on, first working, then with every kind of failure
+  {
+    const { context, page, backend, problems } = await open();
+    const sent = [];
+    const sampleReply = "Hi Maya,\n\nThree sections are ready, but our financial figures don't match Finance's and there's no date for a fix. Would you rather present those three or postpone? I'll update you by 10 AM tomorrow.\n\nThanks,";
+    await page.route('**/functions/v1/**', (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ status: 200, json: { provider: 'groq', styleRules: ['Open with the problem.'], instructions: 'x'.repeat(60), sampleReply } });
+    });
+    await page.goto(`${live.base}/reply-test`);
+    const done = await complete(page);
+    check('AI option on: the challenge itself still makes no request', done && backend.length === 0, backend.join(' '));
+    const quiet = await personalize(page, backend);
+    await page.getByText(/written by AI \(Groq\)/).waitFor();
+    check('AI option on: nothing is sent until the button that names the provider', quiet && sent.length === 1 && sent[0].samples[0].includes('kettle'));
+    check('AI option on: its answer is shown, and the safety rules are kept', (await page.getByTestId('sample-reply').innerText()).includes('no date for a fix') && /Open with the problem[\s\S]*Never send an email without my explicit approval\.$/.test(await page.getByLabel(/Your standing instructions/).inputValue()) && !problems.length, problems.join(' | '));
+    await context.close();
+  }
+  const answer = (over) => ({ provider: 'groq', styleRules: ['Be short.'], instructions: 'x'.repeat(60), sampleReply: 'Hi Maya, three sections are ready.', ...over });
   const failures = {
-    'server error': (route) => route.fulfill({ status: 500, body: 'boom' }),
-    'model unavailable': (route) => route.fulfill({ status: 503, json: { code: 'TEMPORARY_UNAVAILABLE', message: 'x' } }),
-    'daily cap reached': (route) => route.fulfill({ status: 429, json: { code: 'RATE_LIMITED', message: 'x' } }),
-    'no connection': (route) => route.abort(),
-    'unusable output': (route) => route.fulfill({ status: 200, json: { mode: 'live', round: { scenario: 'nonsense' } } }),
+    'server error': [(route) => route.fulfill({ status: 500, body: 'boom' }), /didn’t give us an answer/],
+    'model unavailable': [(route) => route.fulfill({ status: 503, json: { code: 'TEMPORARY_UNAVAILABLE' } }), /didn’t give us an answer/],
+    'limit reached (429)': [(route) => route.fulfill({ status: 429, json: { code: 'RATE_LIMITED' } }), /reached its limit/],
+    'no connection': [(route) => route.abort(), /didn’t give us an answer/],
+    'invalid JSON': [(route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"styleRules": [' }), /didn’t give us an answer/],
+    'invented facts': [(route) => route.fulfill({ status: 200, json: answer({ sampleReply: "Hi Maya, three sections are ready but our figures don't match Finance's. Finance will confirm by 10 AM tomorrow. Shall we present?" }) }), /didn’t give us an answer/],
   };
-  for (const [name, handler] of Object.entries(failures)) {
+  for (const [name, [handler, message]] of Object.entries(failures)) {
     const { context, page, backend, problems } = await open();
     await page.route('**/functions/v1/**', handler);
     await page.goto(`${live.base}/reply-test`);
-    const { done, fallbacks } = await complete(page);
-    check(`${name}: curated example takes over and both situations finish`, done && fallbacks > 0 && problems.length === 0, `fallbacks ${fallbacks} ${problems}`);
-    check(`${name}: only the Reply Test's own endpoint was called`, backend.length > 0 && backend.every((u) => u.includes(OWN_ENDPOINT)), backend.join(' '));
-    await context.close();
-  }
-
-  // --- The model answers the first request, then fails on the reply
-  {
-    const vite = await createServer({ logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' });
-    const { curatedRound } = await vite.ssrLoadModule('/src/features/reply-test/service.ts');
-    await vite.close();
-    const { round } = curatedRound({ roleId: 'general', roundNumber: 1 });
-    const { context, page, backend, problems } = await open();
-    let replies = 0;
-    await page.route('**/functions/v1/**', (route) => {
-      if (route.request().url().endsWith('/round')) return route.fulfill({ status: 200, json: { schemaVersion: 1, mode: 'live', round, roundToken: 'v1.a.b', expiresAt: new Date(Date.now() + 3_600_000).toISOString() } });
-      replies++;
-      return route.fulfill({ status: 503, json: { code: 'TEMPORARY_UNAVAILABLE', message: 'x' } });
-    });
-    await page.goto(`${live.base}/reply-test`);
-    const { done, firstFallbacks } = await complete(page);
-    check('model fails at the reply step: curated reply takes over', done && replies > 0 && firstFallbacks === 1 && problems.length === 0, `replies ${replies} fallbacks ${firstFallbacks} ${problems}`);
-    check('model fails at the reply step: only its own endpoint was called', backend.length > 0 && backend.every((u) => u.includes(OWN_ENDPOINT)));
+    await button(page, 'Just want the prompt? Go straight to it').click();
+    await personalize(page, backend);
+    const told = await page.getByTestId('style-status').filter({ hasText: message }).waitFor().then(() => true, () => false);
+    const kept = (await page.getByLabel(/Your standing instructions/).inputValue()).startsWith('When I ask you to draft an email') && /No AI was used/.test(await page.getByTestId('style-source').innerText());
+    check(`${name}: says so, keeps the browser-built instructions`, told && kept && !problems.length, `${told} ${kept} ${problems}`);
+    check(`${name}: one request, to the Reply Test's own endpoint`, backend.length === 1 && backend[0].includes(OWN_ENDPOINT), backend.join(' '));
     await context.close();
   }
 
@@ -199,7 +201,7 @@ try {
       ['/course/module/1', 'Module 1', '/course/skills/1'],
       ['/course/lenny', 'Build a PM Playbook'],
       ['/survey', 'AI at Work'],
-      ['/reply-test', 'Can AI make you better'],
+      ['/reply-test', 'Would you send this email?'],
     ]) {
       await page.goto(full.base + url);
       const found = await page.getByText(text).first().waitFor().then(() => true, () => false);

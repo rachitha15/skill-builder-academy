@@ -1,9 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
-import { useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { copyText } from '../clipboard';
-import type { Mode } from '../core';
 
 export const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 export const primaryButton = cn(
@@ -17,7 +16,7 @@ export const secondaryButton = cn(
 
 export function ScreenHeading({ children, eyebrow }: { children: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <header className="mb-6">
+    <header className="mb-4 sm:mb-6">
       {eyebrow && <p className="mb-2 text-sm font-semibold text-primary">{eyebrow}</p>}
       <h1 tabIndex={-1} data-screen-heading className="text-balance break-words text-2xl font-bold leading-tight tracking-tight outline-none sm:text-3xl">
         {children}
@@ -34,11 +33,11 @@ export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTM
   );
 }
 
-export function ModeBadge({ mode, className }: { mode: Mode; className?: string }) {
+export function Badge({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-1.5 rounded-full border border-foreground/20 px-2.5 py-1 text-xs font-medium text-muted-foreground', className)}>
-      <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', mode === 'live' ? 'bg-success' : 'bg-secondary')} />
-      {mode === 'live' ? 'Live AI-assisted example' : 'Curated interactive example'}
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-secondary" />
+      {children}
     </span>
   );
 }
@@ -51,13 +50,13 @@ export function ChoiceCard({ name, value, checked, onChange, label, detail, comp
     <label
       className={cn(
         'relative flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-card transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
-        compact ? 'px-3 py-2.5' : 'p-4',
+        compact ? 'items-center px-3 py-2.5' : 'px-4 py-3',
         checked ? 'border-primary bg-primary/10 forced-colors:border-[Highlight]' : 'border-foreground/20 hover:border-foreground/40',
         disabled && 'cursor-not-allowed opacity-60',
       )}
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} disabled={disabled} className="absolute inset-0 m-0 h-full w-full cursor-[inherit] scroll-mb-32 opacity-0" />
-      <span aria-hidden className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', checked ? 'border-primary' : 'border-muted-foreground')}>
+      <span aria-hidden className={cn(compact ? '' : 'mt-0.5', 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', checked ? 'border-primary' : 'border-muted-foreground')}>
         {checked && <span className="h-2.5 w-2.5 rounded-full bg-primary forced-color-adjust-none forced-colors:bg-[Highlight]" />}
       </span>
       <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -68,22 +67,24 @@ export function ChoiceCard({ name, value, checked, onChange, label, detail, comp
   );
 }
 
-export function CopyButton({ text, target, label, onCopied, className }: {
-  text: string; target: RefObject<HTMLElement>; label: string; onCopied?: () => void; className?: string;
+export function CopyButton({ text, target, label, onCopied, primary, className }: {
+  text: string; target: RefObject<HTMLElement>; label: string; onCopied?: () => void; primary?: boolean; className?: string;
 }) {
   const [result, setResult] = useState<'copied' | 'selected' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
     const outcome = await copyText(text, target.current);
     setResult(outcome);
-    onCopied?.();
+    if (outcome === 'copied') onCopied?.();
     clearTimeout(timer.current);
     if (outcome === 'copied') timer.current = setTimeout(() => setResult(null), 4_000);
   };
+  const Icon = result === 'copied' ? Check : Copy;
   return (
     <div className={className}>
-      <button type="button" onClick={copy} className={cn(secondaryButton, 'w-full')}>
-        {result === 'copied' ? <Check aria-hidden className="h-4 w-4" /> : <Copy aria-hidden className="h-4 w-4" />}
+      <button type="button" onClick={copy} className={cn(primary ? primaryButton : secondaryButton, 'w-full')}>
+        <Icon aria-hidden className={primary ? 'h-5 w-5 shrink-0' : 'h-4 w-4 shrink-0'} />
         {result === 'copied' ? 'Copied' : label}
       </button>
       <p role="status" className={cn('text-sm text-muted-foreground', result === 'selected' ? 'mt-2' : 'sr-only')}>
@@ -93,6 +94,43 @@ export function CopyButton({ text, target, label, onCopied, className }: {
     </div>
   );
 }
+
+/** A text box as tall as its text, so nothing hides inside a second scroll area. */
+export const EditableText = forwardRef<HTMLTextAreaElement, { value: string; onChange: (value: string) => void; label: string; hint?: string; id: string }>(
+  function EditableText({ value, onChange, label, hint, id }, ref) {
+    const box = useRef<HTMLTextAreaElement | null>(null);
+    useLayoutEffect(() => {
+      const fit = () => {
+        const el = box.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${el.scrollHeight + 2}px`;
+      };
+      fit();
+      window.addEventListener('resize', fit);
+      return () => window.removeEventListener('resize', fit);
+    }, [value]);
+    return (
+      <div>
+        <label htmlFor={id} className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
+          {label} {hint && <span className="text-sm font-normal text-muted-foreground">{hint}</span>}
+        </label>
+        <textarea
+          id={id}
+          ref={(el) => {
+            box.current = el;
+            if (typeof ref === 'function') ref(el);
+            else if (ref) ref.current = el;
+          }}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          spellCheck={false}
+          className={cn('block w-full resize-none overflow-hidden rounded-lg border border-foreground/25 bg-card p-4 text-base leading-relaxed text-foreground', focusRing)}
+        />
+      </div>
+    );
+  },
+);
 
 export function Disclosure({ summary, children, onOpen }: { summary: ReactNode; children: ReactNode; onOpen?: () => void }) {
   return (

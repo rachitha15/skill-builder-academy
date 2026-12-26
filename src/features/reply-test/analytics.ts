@@ -1,45 +1,40 @@
-// Off by default. When switched on, only the allowlisted values below can leave the
-// page: no message text, tokens, URLs or anything a person typed.
-import type { DecisionId, ErrorCode, Mode, RoleId, RoundNumber } from './core';
-import { DECISION_IDS, ERROR_CODES, MODES, ROLE_IDS } from './core';
+// Off by default. When switched on, only the allowlisted labels below can leave the
+// page: no IDs, message text, URLs or anything a person typed.
+import type { GoalId, RoleId } from './core';
+import { GOAL_IDS, ROLE_IDS } from './core';
 import { ANALYTICS_ENABLED } from './config';
 
 export const EVENTS = [
-  'landing_viewed', 'test_started', 'scenario_viewed', 'audit_expanded', 'decision_submitted', 'result_viewed', 'playbook_viewed',
-  'playbook_copied', 'playbook_downloaded', 'transfer_started', 'transfer_completed', 'restart', 'fallback_shown', 'error_shown', 'usefulness_selected',
+  'test_viewed', 'line_answered', 'result_viewed', 'card_viewed', 'card_copied', 'style_opened', 'style_copied',
+  'style_personalized', 'check_opened', 'check_answered', 'setup_opened', 'workflow_copied', 'restart',
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 
 const SOURCES = ['instagram', 'linkedin', 'direct', 'other'] as const;
-const DURATIONS = ['<30s', '30-90s', '90-180s', '180-300s', '>300s'] as const;
-const USEFULNESS = ['yes', 'somewhat', 'no'] as const;
+const DURATIONS = ['<30s', '30-60s', '60-90s', '90-180s', '>180s'] as const;
+const ANSWERS = ['caught', 'missed', 'unsure', 'skipped'] as const;
+const METHODS = ['template', 'model'] as const;
 export type Source = (typeof SOURCES)[number];
-export type Usefulness = (typeof USEFULNESS)[number];
+export type AnswerKind = (typeof ANSWERS)[number];
 
 export interface EventInput {
-  exerciseId: string;
-  roundNumber?: RoundNumber;
+  answer?: AnswerKind;
+  goalId?: GoalId;
   roleId?: RoleId;
-  mode?: Mode;
-  decisionId?: DecisionId;
-  errorCode?: ErrorCode;
-  usefulness?: Usefulness;
+  method?: (typeof METHODS)[number];
   source?: Source;
   durationBucket?: (typeof DURATIONS)[number];
 }
 export type EventPayload = Record<string, string | number>;
 export type Transport = (event: EventName, payload: EventPayload) => void | Promise<void>;
 
-const ALLOWED: Record<Exclude<keyof EventInput, 'exerciseId'>, readonly (string | number)[]> = {
-  roundNumber: [1, 2], roleId: ROLE_IDS, mode: MODES, decisionId: DECISION_IDS, errorCode: ERROR_CODES,
-  usefulness: USEFULNESS, source: SOURCES, durationBucket: DURATIONS,
+const ALLOWED: Record<keyof EventInput, readonly string[]> = {
+  answer: ANSWERS, goalId: GOAL_IDS, roleId: ROLE_IDS, method: METHODS, source: SOURCES, durationBucket: DURATIONS,
 };
-const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export function sanitize(input: EventInput): EventPayload | null {
-  if (!UUID.test(input.exerciseId)) return null;
-  const payload: EventPayload = { schemaVersion: 1, exerciseId: input.exerciseId };
-  for (const key of Object.keys(ALLOWED) as (keyof typeof ALLOWED)[]) {
+export function sanitize(input: EventInput): EventPayload {
+  const payload: EventPayload = { schemaVersion: 2 };
+  for (const key of Object.keys(ALLOWED) as (keyof EventInput)[]) {
     const value = input[key];
     if (value !== undefined && ALLOWED[key].includes(value)) payload[key] = value;
   }
@@ -48,7 +43,7 @@ export function sanitize(input: EventInput): EventPayload | null {
 
 export function durationBucket(ms: number): (typeof DURATIONS)[number] {
   const s = ms / 1000;
-  return s < 30 ? '<30s' : s < 90 ? '30-90s' : s < 180 ? '90-180s' : s <= 300 ? '180-300s' : '>300s';
+  return s < 30 ? '<30s' : s < 60 ? '30-60s' : s < 90 ? '60-90s' : s <= 180 ? '90-180s' : '>180s';
 }
 
 /** Reduces a campaign link to one of four labels. The raw query string is not kept. */
@@ -59,23 +54,13 @@ export function sourceFrom(search: string): Source {
   return raw === 'instagram' || raw === 'linkedin' || raw === 'direct' ? raw : 'other';
 }
 
-const VIEW_EVENTS: readonly EventName[] = ['landing_viewed', 'scenario_viewed', 'audit_expanded', 'result_viewed', 'playbook_viewed', 'transfer_completed'];
-
 export function createAnalytics(options: { enabled: boolean; transport: Transport }) {
-  const seen = new Set<string>();
   return {
     enabled: options.enabled,
-    track(event: EventName, input: EventInput): void {
+    track(event: EventName, input: EventInput = {}): void {
       if (!options.enabled || !EVENTS.includes(event)) return;
-      const payload = sanitize(input);
-      if (!payload) return;
-      if (VIEW_EVENTS.includes(event)) {
-        const key = `${event}:${payload.exerciseId}:${payload.roundNumber ?? 0}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-      }
       try {
-        void Promise.resolve(options.transport(event, payload)).catch(() => undefined);
+        void Promise.resolve(options.transport(event, sanitize(input))).catch(() => undefined);
       } catch {
         // Measurement must never interrupt learning.
       }

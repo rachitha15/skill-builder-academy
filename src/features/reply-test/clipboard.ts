@@ -8,24 +8,25 @@ export async function copyText(text: string, selectable: HTMLElement | null): Pr
   } catch {
     // Permission denied or blocked: fall through to manual selection.
   }
-  if (selectable) {
+  if (selectable instanceof HTMLTextAreaElement) {
+    selectable.focus();
+    selectable.select();
+  } else if (selectable) {
     const range = document.createRange();
     range.selectNodeContents(selectable);
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
   }
+  // Browsers inside other apps (Instagram, LinkedIn) often block the newer clipboard API but allow this.
+  try {
+    if (document.execCommand?.('copy')) {
+      if (selectable instanceof HTMLTextAreaElement) selectable.blur();
+      else window.getSelection()?.removeAllRanges();
+      return 'copied';
+    }
+  } catch {
+    // The text is still selected, so the person can copy it.
+  }
   return 'selected';
-}
-
-export function downloadText(text: string, filename: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Safari can cancel the download if the URL is revoked in the same tick.
-  setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }

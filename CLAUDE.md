@@ -165,12 +165,14 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 
 ## The Reply Test
 
-A standalone five-minute exercise at `/reply-test` about writing work emails with AI. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
+A short standalone exercise at `/reply-test` about writing work emails with AI: spot the false promise, fix the brief, see the result, copy a prompt. Then three optional extras. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
 
 - Page: `src/pages/ReplyTest.tsx` (lazy route in `App.tsx`); everything else in `src/features/reply-test/`
-- Shared contract, 14 curated scenarios, validators and prompts: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions
-- sessionStorage key: `untutorial-reply-test` (tab only; never touches the two course keys)
-- **Curated by default.** The `reply-test` edge function and the `reply_test_counters` migration exist for optional live generation. Live needs `VITE_REPLY_TEST_LIVE=true` plus every `REPLY_TEST_*` secret, a dedicated API key and a daily call cap. Anything missing means curated
-- Bump `ROUND_PROMPT_VERSION` / `REPLY_PROMPT_VERSION` in `prompts.ts` whenever a prompt changes
+- Content, style builder, output checks and prompt: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions
+- The draft must stay unmarked until the learner answers: no labels, colours or hints, on the homepage and share image too
+- No reply may promise when Finance will finish. `src/test/reply-test/content.test.ts` checks every branch
+- sessionStorage key: `untutorial-reply-test` (taps only, tab only; never touches the two course keys). Typed text stays in memory
+- **No model by default.** The `reply-test` edge function (`/style`) and the `reply_test_counters` migration exist for one optional step in "Train your AI Intern". It needs `VITE_REPLY_TEST_STYLE_PROVIDER` plus every `REPLY_TEST_*` secret, a dedicated API key and a daily call cap. Anything missing means templates in the browser
+- Bump `STYLE_PROMPT_VERSION` in `prompts.ts` whenever the prompt changes
 - `vite.config.ts` writes `dist/reply-test/index.html` with this page's share text and `noindex`. To allow indexing, set `indexable` in `src/features/reply-test/page-meta.json`
 - Tests: `npm test`, plus `scripts/reply-test-e2e.mjs` in a browser
