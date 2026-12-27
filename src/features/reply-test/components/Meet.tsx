@@ -1,0 +1,16 @@
+import { REPORT } from '../core';
+import { EmailDraft, Situation } from './Email';
+import { InternSays } from './Intern';
+import { ScreenHeading } from './ui';
+
+export function Meet() {
+  return (
+    <>
+      <ScreenHeading eyebrow="Train your AI intern in 60 seconds">Meet your AI intern</ScreenHeading>
+      <InternSays pose="proud">I wrote your reply to Maya. I made it sound <em>extra</em> professional!</InternSays>
+      <Situation task={REPORT} title={`To ${REPORT.recipient}`} />
+      <EmailDraft testId="draft" title="Your intern’s draft" text={REPORT.drafts.none} />
+      <p className="mt-3 text-sm text-muted-foreground">A made-up example, written in advance. No live AI.</p>
+    </>
+  );
+}

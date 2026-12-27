@@ -83,7 +83,7 @@ export function createGroqAdapter(options: AdapterOptions): ModelAdapter {
         max_completion_tokens: maxTokens,
         include_reasoning: false,
         ...(options.effort ? { reasoning_effort: options.effort } : {}),
-        response_format: { type: "json_schema", json_schema: { name: "email_style", strict: true, schema } },
+        response_format: { type: "json_schema", json_schema: { name: "email", strict: true, schema } },
       }, signal);
       const usage = { inputTokens: data?.usage?.prompt_tokens ?? 0, outputTokens: data?.usage?.completion_tokens ?? 0 };
       const choice = data?.choices?.[0];

@@ -1,20 +1,21 @@
-// HTTP handler for the one optional endpoint: POST /style. Dependencies are injected
+// HTTP handler for the one optional endpoint: POST /drafts. Dependencies are injected
 // so it can be tested without Deno, a network or a model key.
 //
-// It makes at most one provider call per request and never retries. When it can't
-// answer, it says so, and the page builds the profile from templates instead.
-import type { ErrorCode, StyleRequest, StyleResponse } from "./contract.ts";
-import { STYLE_LIMITS, styleRequestSchema } from "./contract.ts";
+// It makes at most two provider calls per request, one without the learner's preferences
+// and one with them, and never retries. When it can't answer with both, it says so, and
+// the page keeps its written examples.
+import { checkDraft } from "./check-draft.ts";
+import type { DraftRequest, DraftResponse, ErrorCode, Preference } from "./contract.ts";
+import { LIMITS, draftRequestSchema } from "./contract.ts";
 import type { ServerConfig } from "./config.ts";
 import type { LiveCallLimiter } from "./limiter.ts";
 import type { ModelAdapter } from "./model-adapter.ts";
 import { ModelError } from "./model-adapter.ts";
-import { STYLE_OUTPUT_SCHEMA, STYLE_PROMPT_VERSION, STYLE_SYSTEM_PROMPT, styleUserPrompt } from "./prompts.ts";
-import { checkModelProfile } from "./style.ts";
+import { OUTPUT_SCHEMA, PROMPT_VERSION, systemPrompt, userPrompt } from "./prompts.ts";
 
-/** Operational fields only: no samples, prompts, model text, session IDs or addresses. */
+/** Operational fields only: no prompts, model text, session IDs or addresses. */
 export interface OperationLog {
-  op: "style" | "request";
+  op: "drafts" | "request";
   outcome: string;
   status: number;
   promptVersion?: string;
@@ -52,7 +53,7 @@ export async function keyedHash(value: string, secret: string): Promise<string> 
 
 async function readBody(req: Request): Promise<unknown> {
   if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) throw new RequestError("INVALID_INPUT", "content_type", 415);
-  if (Number(req.headers.get("content-length") ?? 0) > STYLE_LIMITS.bodyBytes) throw new RequestError("INVALID_INPUT", "body_too_large", 413);
+  if (Number(req.headers.get("content-length") ?? 0) > LIMITS.bodyBytes) throw new RequestError("INVALID_INPUT", "body_too_large", 413);
   const reader = req.body?.getReader();
   if (!reader) throw new RequestError("INVALID_INPUT", "empty_body");
   const chunks: Uint8Array[] = [];
@@ -61,7 +62,7 @@ async function readBody(req: Request): Promise<unknown> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > STYLE_LIMITS.bodyBytes) {
+    if (size > LIMITS.bodyBytes) {
       await reader.cancel();
       throw new RequestError("INVALID_INPUT", "body_too_large", 413);
     }
@@ -83,39 +84,46 @@ async function readBody(req: Request): Promise<unknown> {
 export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Response> {
   const { config } = deps;
 
-  async function handleStyle(req: Request, input: StyleRequest): Promise<[StyleResponse, OperationLog]> {
+  async function handleDrafts(req: Request, input: DraftRequest): Promise<[DraftResponse, OperationLog]> {
     const { live, hashSecret } = config;
-    if (!live || !hashSecret || !deps.adapter || !deps.limiter) throw new RequestError("TEMPORARY_UNAVAILABLE", "live_disabled");
-    // The learner agreed to one named provider. Anything else must not see the text.
+    const { adapter, limiter } = deps;
+    if (!live || !hashSecret || !adapter || !limiter) throw new RequestError("TEMPORARY_UNAVAILABLE", "live_disabled");
+    // The learner agreed to one named provider.
     if (input.provider !== live.provider) throw new RequestError("TEMPORARY_UNAVAILABLE", "provider_mismatch");
 
     const address = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
     // The day is part of the value, so a hash can't be linked across days.
     const clientHash = await keyedHash(`${new Date(deps.now()).toISOString().slice(0, 10)}:${address}`, hashSecret);
-    const reserved = await deps.limiter.reserve({ sessionId: input.sessionId, clientHash });
-    if (reserved.allowed === false) {
-      throw new RequestError(reserved.reason === "unavailable" ? "TEMPORARY_UNAVAILABLE" : "RATE_LIMITED", `limited_${reserved.reason}`);
+    // One slot per model call, both taken before either call is made.
+    for (let call = 0; call < 2; call++) {
+      const reserved = await limiter.reserve({ sessionId: input.sessionId, clientHash });
+      if (reserved.allowed === false) {
+        throw new RequestError(reserved.reason === "unavailable" ? "TEMPORARY_UNAVAILABLE" : "RATE_LIMITED", `limited_${reserved.reason}`);
+      }
     }
 
-    const about = { promptVersion: STYLE_PROMPT_VERSION, provider: live.provider, model: live.model };
-    let output;
-    try {
-      output = await deps.adapter.complete({
-        system: STYLE_SYSTEM_PROMPT,
-        user: styleUserPrompt(input),
-        schema: STYLE_OUTPUT_SCHEMA,
-        maxTokens: live.maxOutputTokens,
-        signal: AbortSignal.timeout(live.timeoutMs),
-      });
-    } catch (error) {
-      const kind = error instanceof ModelError ? error.kind : "upstream";
-      const usage = error instanceof ModelError ? error.usage : {};
-      throw new RequestError(kind === "rate_limited" ? "RATE_LIMITED" : "TEMPORARY_UNAVAILABLE", `model_${kind}`, undefined, { ...about, ...usage });
+    const signal = AbortSignal.timeout(live.timeoutMs);
+    const write = (preferences: Preference[]) =>
+      adapter.complete({ system: systemPrompt(preferences), user: userPrompt(), schema: OUTPUT_SCHEMA, maxTokens: live.maxOutputTokens, signal });
+    const results = await Promise.allSettled([write([]), write(input.preferences)]);
+
+    const about = { promptVersion: PROMPT_VERSION, provider: live.provider, model: live.model, inputTokens: 0, outputTokens: 0 };
+    let failure: string | null = null;
+    for (const r of results) {
+      const error = r.status === "rejected" ? r.reason : null;
+      const usage = r.status === "fulfilled" ? r.value : error instanceof ModelError ? error.usage : null;
+      about.inputTokens += usage?.inputTokens ?? 0;
+      about.outputTokens += usage?.outputTokens ?? 0;
+      if (r.status === "rejected") failure ??= error instanceof ModelError ? error.kind : "upstream";
     }
-    const usage = { inputTokens: output.inputTokens, outputTokens: output.outputTokens };
-    const checked = checkModelProfile(output.json, input);
-    if (checked.ok === false) throw new RequestError("TEMPORARY_UNAVAILABLE", "invalid_output", undefined, { ...about, ...usage, issues: checked.issues });
-    return [{ provider: live.provider, ...checked.value }, { op: "style", outcome: "ok", status: 200, ...about, ...usage }];
+    if (failure) throw new RequestError(failure === "rate_limited" ? "RATE_LIMITED" : "TEMPORARY_UNAVAILABLE", `model_${failure}`, undefined, about);
+
+    const checked = results.map((r) => checkDraft(r.status === "fulfilled" ? (r.value.json as { email?: unknown } | null)?.email : null));
+    const [plain, personal] = checked;
+    if (plain.ok === false || personal.ok === false) {
+      throw new RequestError("TEMPORARY_UNAVAILABLE", "invalid_output", undefined, { ...about, issues: checked.flatMap((c) => (c.ok === false ? c.issues : [])) });
+    }
+    return [{ provider: live.provider, without: plain.value, with: personal.value }, { op: "drafts", outcome: "ok", status: 200, ...about }];
   }
 
   return async (req) => {
@@ -140,10 +148,10 @@ export function createHandler(deps: HandlerDeps): (req: Request) => Promise<Resp
     try {
       if (!originAllowed) throw new RequestError("INVALID_INPUT", "origin", 403);
       if (req.method !== "POST") throw new RequestError("INVALID_INPUT", "method", 405);
-      if (!/\/style\/?$/.test(new URL(req.url).pathname)) throw new RequestError("INVALID_INPUT", "route", 404);
-      const parsed = styleRequestSchema.safeParse(await readBody(req));
+      if (!/\/drafts\/?$/.test(new URL(req.url).pathname)) throw new RequestError("INVALID_INPUT", "route", 404);
+      const parsed = draftRequestSchema.safeParse(await readBody(req));
       if (!parsed.success) throw new RequestError("INVALID_INPUT", "schema");
-      const [response, log] = await handleStyle(req, parsed.data as StyleRequest);
+      const [response, log] = await handleDrafts(req, parsed.data as DraftRequest);
       deps.log({ ...log, durationBucket: durationBucket(deps.now() - started) });
       return new Response(JSON.stringify(response), { status: 200, headers });
     } catch (error) {

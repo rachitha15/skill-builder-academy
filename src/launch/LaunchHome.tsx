@@ -1,51 +1,52 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { primaryButton } from '@/features/reply-test/components/ui';
-import { CHALLENGE } from '@/features/reply-test/core';
+import { focusRing, primaryButton } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
+import hero from './intern-hero.webp';
 import { LaunchShell } from './LaunchShell';
 
 const STEPS = [
-  ['Find the line that could get you into trouble', 'One tap. Some of the draft is only annoying. One line isn’t.'],
-  ['Fix the brief', 'Say what you actually need, and see how the reply changes.'],
-  ['Take the prompt', 'Copy it into the AI tool you already use.'],
+  ['Read your intern’s first draft', 'It’s polite, correct, and far too pleased with itself.'],
+  ['Tap what you’d change', 'Shorter? Less corporate? Watch the email change as you tap.'],
+  ['See it remember', 'It writes a different email, using the feedback you already gave.'],
+  ['Take the instructions with you', 'Copy one card into the AI tool you already use.'],
+];
+
+// Self-reported surveys. Keep the wording as narrow as each one's own question.
+const FACTS = [
+  { figure: '25%', claim: 'of workers who use AI for work messages say their writing now sounds more generic', source: 'Omni Calculator', href: 'https://www.omnicalculator.com/reports/ai-personality-shift' },
+  { figure: '70%', claim: 'of people who use AI to communicate say it matters that the result sounds like them', source: 'Pipedrive (PDF, page 9)', href: 'https://www-cms.pipedriveassets.com/documents/AI-and-Humanity-at-Work.pdf#page=9' },
+  { figure: '20%', claim: 'of workers say editing AI’s writing takes about as long as writing it themselves', source: 'Preply', href: 'https://preply.com/en/blog/ai-and-workplace-communication-survey/' },
 ];
 
 export function LaunchHome() {
   return (
     <LaunchShell>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-16 pt-10 sm:px-8 sm:pt-20">
-        <div className="grid items-center gap-12 md:grid-cols-[1.1fr_1fr] md:gap-16">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-16 pt-8 sm:px-8 sm:pt-16">
+        <div className="grid items-center gap-10 md:grid-cols-[1.15fr_1fr] md:gap-16">
           <div className="min-w-0 [overflow-wrap:anywhere]">
-            <p className="mb-3 font-semibold text-primary">The Reply Test</p>
             <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-              AI wrote your email. Would you send it?
+              Train your AI intern in 60 seconds
             </h1>
-            <p className="mt-5 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
-              One polished draft. One line that could get you into trouble. Find it, fix the brief, and keep a prompt you can use today.
+            <p className="mt-4 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
+              Stop rewriting AI emails. Give your intern feedback once, and get better first drafts.
             </p>
-            <Link to="/reply-test" className={cn(primaryButton, 'mt-8 w-full px-8 text-lg sm:w-auto')}>
-              Try the Reply Test <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
+            <Link to="/reply-test" className={cn(primaryButton, 'mt-6 w-full px-8 text-lg sm:w-auto')}>
+              Meet your intern <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
             </Link>
             <p className="mt-3 text-sm text-muted-foreground">Free. No sign-up, no typing.</p>
           </div>
 
-          {/* Unmarked on purpose: finding the problem is the test. */}
-          <figure className="min-w-0 rounded-lg border border-border bg-card p-5 sm:p-6">
-            <figcaption className="text-sm text-muted-foreground">Your manager asks:</figcaption>
-            <p className="mt-1 text-lg leading-relaxed">“{CHALLENGE.incoming}”</p>
-            <div className="mt-5 border-t border-border pt-5">
-              <p className="text-sm text-muted-foreground">AI suggests:</p>
-              <div className="mt-2 space-y-2 leading-relaxed">
-                {CHALLENGE.draft.lines.map((line) => (
-                  <p key={line.id}>{line.label && <>• <strong>{line.label}:</strong> </>}{line.text}</p>
-                ))}
-              </div>
-            </div>
+          <figure className="flex min-w-0 flex-wrap items-center justify-center gap-3">
+            <img src={hero} width={489} height={560} alt="A small orange robot in a shirt and tie, proudly holding up a very long email." className="h-48 w-auto shrink-0 sm:h-72" />
+            <figcaption className="relative min-w-0 max-w-48 flex-1 basis-24 rounded-lg border border-foreground/20 bg-card px-4 py-3 leading-snug [overflow-wrap:anywhere]">
+              <span aria-hidden className="absolute -left-[7px] top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-b border-l border-foreground/20 bg-card" />
+              “I hope this email finds you well!”
+            </figcaption>
           </figure>
         </div>
 
-        <section aria-labelledby="how" className="mt-20 sm:mt-28">
+        <section aria-labelledby="how" className="mt-16 sm:mt-24">
           <h2 id="how" className="text-2xl font-bold">What you’ll do</h2>
           <ol className="mt-6 divide-y divide-border border-y border-border">
             {STEPS.map(([title, detail], i) => (
@@ -56,6 +57,21 @@ export function LaunchHome() {
               </li>
             ))}
           </ol>
+        </section>
+
+        <section aria-labelledby="why" className="mt-16 sm:mt-24">
+          <h2 id="why" className="text-2xl font-bold">It’s not just your inbox</h2>
+          <ul className="mt-6 grid gap-8 md:grid-cols-3">
+            {FACTS.map(({ figure, claim, source, href }) => (
+              <li key={figure}>
+                <p className="leading-relaxed"><strong className="mr-1 font-display text-2xl text-primary">{figure}</strong> {claim}.</p>
+                <a href={href} target="_blank" rel="noopener noreferrer" className={cn('mt-1 inline-flex min-h-11 items-center gap-1.5 rounded text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>
+                  {source} <ExternalLink aria-hidden className="h-3.5 w-3.5 shrink-0" /><span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm text-muted-foreground">From three 2026 surveys about messages at work. People described their own habits, so these aren’t figures for all email.</p>
         </section>
       </main>
     </LaunchShell>

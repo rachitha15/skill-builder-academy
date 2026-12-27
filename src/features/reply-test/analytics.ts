@@ -1,27 +1,31 @@
 // Off by default. When switched on, only the allowlisted labels below can leave the
 // page: no IDs, message text, URLs or anything a person typed.
-import type { GoalId, RoleId } from './core';
-import { GOAL_IDS, ROLE_IDS } from './core';
+import type { TestState } from './state-machine';
+import { VOTES } from './state-machine';
+import { COMBINATIONS, PREFERENCES, combinationOf } from './core';
 import { ANALYTICS_ENABLED } from './config';
 
 export const EVENTS = [
-  'test_viewed', 'line_answered', 'result_viewed', 'card_viewed', 'card_copied', 'style_opened', 'style_copied',
-  'style_personalized', 'check_opened', 'check_answered', 'setup_opened', 'workflow_copied', 'restart',
+  'start', 'feedback_selected', 'first_rewrite_seen', 'transfer_seen', 'preference_vote', 'instructions_copied', 'usefulness_rated',
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 
 const SOURCES = ['instagram', 'linkedin', 'direct', 'other'] as const;
 const DURATIONS = ['<30s', '30-60s', '60-90s', '90-180s', '>180s'] as const;
-const ANSWERS = ['caught', 'missed', 'unsure', 'skipped'] as const;
-const METHODS = ['template', 'model'] as const;
+export const RATINGS = ['yes', 'a_little', 'no'] as const;
 export type Source = (typeof SOURCES)[number];
-export type AnswerKind = (typeof ANSWERS)[number];
+export type Rating = (typeof RATINGS)[number];
+
+// "none" is the drafts' name for no preferences, which here means the learner kept the draft.
+const FEEDBACK = [...PREFERENCES, 'as_is'] as const;
+const CHOICES = [...COMBINATIONS.filter((c) => c !== 'none'), 'as_is'];
+export const choiceLabel = (s: TestState): string => (s.asIs ? 'as_is' : combinationOf(s.preferences));
 
 export interface EventInput {
-  answer?: AnswerKind;
-  goalId?: GoalId;
-  roleId?: RoleId;
-  method?: (typeof METHODS)[number];
+  feedback?: (typeof FEEDBACK)[number];
+  choices?: string;
+  vote?: (typeof VOTES)[number];
+  rating?: Rating;
   source?: Source;
   durationBucket?: (typeof DURATIONS)[number];
 }
@@ -29,11 +33,11 @@ export type EventPayload = Record<string, string | number>;
 export type Transport = (event: EventName, payload: EventPayload) => void | Promise<void>;
 
 const ALLOWED: Record<keyof EventInput, readonly string[]> = {
-  answer: ANSWERS, goalId: GOAL_IDS, roleId: ROLE_IDS, method: METHODS, source: SOURCES, durationBucket: DURATIONS,
+  feedback: FEEDBACK, choices: CHOICES, vote: VOTES, rating: RATINGS, source: SOURCES, durationBucket: DURATIONS,
 };
 
 export function sanitize(input: EventInput): EventPayload {
-  const payload: EventPayload = { schemaVersion: 2 };
+  const payload: EventPayload = { schemaVersion: 3 };
   for (const key of Object.keys(ALLOWED) as (keyof EventInput)[]) {
     const value = input[key];
     if (value !== undefined && ALLOWED[key].includes(value)) payload[key] = value;

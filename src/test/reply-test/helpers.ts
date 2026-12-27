@@ -1,10 +1,9 @@
 import { readConfig } from "../../../supabase/functions/_shared/reply-test/config";
-import type { StyleInput } from "../../../supabase/functions/_shared/reply-test/contract";
 import { createHandler } from "../../../supabase/functions/_shared/reply-test/handler";
 import type { HandlerDeps, OperationLog } from "../../../supabase/functions/_shared/reply-test/handler";
 import type { LimitDecision } from "../../../supabase/functions/_shared/reply-test/limiter";
 import type { ModelRequest } from "../../../supabase/functions/_shared/reply-test/model-adapter";
-import { DEFAULT_PREFERENCES } from "../../../supabase/functions/_shared/reply-test/style";
+import { LAPTOPS } from "../../../supabase/functions/_shared/reply-test/tasks";
 
 // jsdom has no AbortSignal.timeout. Deno, where this code runs, does.
 AbortSignal.timeout ??= (ms: number) => {
@@ -18,22 +17,10 @@ export const SESSION = "3f2b8c1e-5a4d-4c6b-9e7f-0123456789ab";
 export const ORIGIN = "https://untutorial.in";
 export const NOW = Date.UTC(2027, 0, 5, 9, 0, 0);
 
-/** Invented for these tests. Nobody wrote it. */
-export const SAMPLE = `Hi Zorblax,
-
-The kettle order for Quimby is late. I'd rather swap the supplier than wait. Can you say yes by lunch? I'll send the forms once you do.
-
-Cheers,
-Pim`;
-export const styleInput = (over: Partial<StyleInput> = {}): StyleInput => ({
-  goal: "decide", preferences: DEFAULT_PREFERENCES, dislikes: "", rules: "", samples: [SAMPLE], ...over,
-});
-/** What a well-behaved model would return. */
-export const GOOD_OUTPUT = {
-  styleRules: ["Open with the problem.", "State a preference, then ask one direct question."],
-  sampleReply:
-    "Hi Maya,\n\nThree sections are ready, but our financial figures don't match Finance's and there's no date for a fix. Would you rather present those three or postpone? I'll update you by 10 AM tomorrow.\n\nThanks,",
-};
+/** What a well-behaved model would return for the plain request, then with preferences. */
+export const WITHOUT = LAPTOPS.drafts.formal;
+export const WITH = LAPTOPS.drafts["status+plain"];
+export const GOOD_STEPS = [{ email: WITHOUT }, { email: WITH }];
 
 export const LIVE_ENV: Record<string, string> = {
   REPLY_TEST_MODE: "live",
@@ -86,6 +73,6 @@ export function harness({ env = LIVE_ENV, steps = [], limits = [] }: { env?: Rec
     const text = await response.text();
     return { status: response.status, headers: response.headers, text, json: text ? JSON.parse(text) : null };
   };
-  const style = (over: Record<string, unknown> = {}) => send("/style", { sessionId: SESSION, provider: "groq", ...styleInput(), ...over });
-  return { calls, reservations, logs, send, style };
+  const drafts = (over: Record<string, unknown> = {}) => send("/drafts", { sessionId: SESSION, provider: "groq", preferences: ["status", "plain"], ...over });
+  return { calls, reservations, logs, send, drafts };
 }

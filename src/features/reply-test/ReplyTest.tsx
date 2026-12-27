@@ -3,42 +3,33 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Analytics } from './analytics';
-import { BlindCheck } from './components/BlindCheck';
-import { Consequence } from './components/Consequence';
-import { ImproveBrief } from './components/ImproveBrief';
-import { PromptCard } from './components/PromptCard';
-import { SetupGuide } from './components/SetupGuide';
-import { SpotTheLine } from './components/SpotTheLine';
-import { TrainIntern } from './components/TrainIntern';
-import { CopyButton, ScreenHeading, focusRing, primaryButton, secondaryButton } from './components/ui';
-import { CHALLENGE, PROMPT_CARD } from './core';
-import { feedbackFor } from './feedback';
+import { Feedback } from './components/Feedback';
+import { InstructionCard } from './components/InstructionCard';
+import { usePreloadedPoses } from './components/Intern';
+import { Meet } from './components/Meet';
+import { Payoff } from './components/Payoff';
+import { CopyButton, focusRing, primaryButton, secondaryButton } from './components/ui';
+import { buildCard } from './core';
+import type { LiveDrafts } from './live-drafts';
 import { newId } from './new-id';
-import type { Answer } from './state-machine';
-import { CARD, SKIP, UNSURE, verdictFor } from './state-machine';
-import type { StyleDraft } from './style-draft';
-import { EMPTY_STYLE, instructionsOf, isUntouched } from './style-draft';
-import type { Stylist } from './stylist';
+import { cardPreferences, hasFeedback } from './state-machine';
 import { useReplyTest } from './use-reply-test';
 import { useStickyBarClearance } from './use-sticky-bar-clearance';
 
-const STEP_NAMES = ['Spot the problem', 'Fix the brief', 'See what changes', 'Take the prompt'];
+const STEP_NAMES = ['Meet your intern', 'Give feedback', 'Give it a new email', 'Take it with you'];
 
-export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; analytics: Analytics }) {
+export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analytics: Analytics }) {
   const test = useReplyTest(analytics);
   const { state, screen } = test;
-  const { position, answer, goal, check } = state;
+  const { position, asIs, vote } = state;
   const main = useRef<HTMLElement>(null);
-  const promptBox = useRef<HTMLTextAreaElement>(null);
-  const instructionsBox = useRef<HTMLTextAreaElement>(null);
-  // Typed text lives here only: it survives moving between screens, not a refresh.
-  const [prompt, setPrompt] = useState(PROMPT_CARD);
-  const [style, setStyle] = useState<StyleDraft>(EMPTY_STYLE);
+  const cardText = useRef<HTMLDivElement>(null);
   const [sessionId] = useState(newId);
-  const styleGoal = goal ?? 'decide';
+  const card = buildCard(cardPreferences(state));
+  usePreloadedPoses();
 
   // New screen: start at the top and tell screen readers where they are.
-  const view = `${state.startedAt}:${position}:${check.id}`;
+  const view = `${state.startedAt}:${position}`;
   // Another page may have left the window scrolled.
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const previous = useRef(view);
@@ -49,9 +40,9 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
     main.current?.querySelector<HTMLElement>('[data-screen-heading]')?.focus({ preventScroll: true });
   }, [view]);
 
-  // Buttons and lines change under the finger, so the second tap of a double tap could
-  // answer or skip something on the new screen. Ignore the pointer briefly after each change.
-  const stage = `${view}:${answer !== null}:${check.answer !== null}`;
+  // Buttons change under the finger, so the second tap of a double tap could choose or skip
+  // something on the new screen. Ignore the pointer briefly after each change.
+  const stage = `${view}:${vote !== null}`;
   const [settling, setSettling] = useState(false);
   const settledAt = useRef(stage);
   useLayoutEffect(() => {
@@ -65,19 +56,15 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
   const bar = useRef<HTMLDivElement>(null);
   useStickyBarClearance(bar);
 
-  const restart = () => {
-    setPrompt(PROMPT_CARD);
-    setStyle(EMPTY_STYLE);
-    test.restart();
+  // The vote buttons disappear once used, so hand their focus to what replaces them.
+  const afterVote = useRef<HTMLDivElement>(null);
+  const cast = (choice: 'with' | 'without') => {
+    test.vote(choice);
+    requestAnimationFrame(() => afterVote.current?.focus({ preventScroll: true }));
   };
-  const wide = cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words');
-  const pass = (onAnswer: (a: Answer) => void) => (
-    <>
-      <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => onAnswer(UNSURE)}>I’m not sure</button>
-      <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => onAnswer(SKIP)}>Skip</button>
-    </>
-  );
-  const toCard = <button type="button" className={wide} onClick={test.back}>Back to my prompt</button>;
+  const reaction = asIs
+    ? vote === 'with' ? 'Then I’ll add that instruction to your card.' : 'Then your card says to keep that style.'
+    : vote === 'with' ? 'Then your card is ready to use.' : 'Fair enough, both work. You can still change your feedback.';
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
@@ -86,8 +73,8 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
           <Link to="/" aria-label="Untutorial home" className={cn('inline-flex min-h-11 items-center rounded font-display text-lg font-bold text-foreground', focusRing)}>
             un<span className="text-primary">tutorial</span>
           </Link>
-          {(position > 0 || answer !== null) && (
-            <button type="button" onClick={restart} className={cn('inline-flex min-h-11 items-center gap-2 rounded px-2 text-sm text-muted-foreground transition-colors hover:text-foreground', focusRing)}>
+          {position > 0 && (
+            <button type="button" onClick={test.restart} className={cn('inline-flex min-h-11 items-center gap-2 rounded px-2 text-sm text-muted-foreground transition-colors hover:text-foreground', focusRing)}>
               <RotateCcw aria-hidden className="h-4 w-4" /> Start over
             </button>
           )}
@@ -95,49 +82,15 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
       </nav>
 
       <main ref={main} className={cn('mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-4 sm:px-6 sm:pt-8', settling && 'pointer-events-none')}>
-        {position <= CARD && (
-          <div aria-hidden className="mb-4 grid grid-cols-4 gap-1.5">
-            {STEP_NAMES.map((name, i) => <span key={name} className={cn('h-1 rounded-full forced-color-adjust-none', i <= position ? 'bg-primary forced-colors:bg-[Highlight]' : 'bg-muted forced-colors:bg-[GrayText]')} />)}
-          </div>
-        )}
-        {position <= CARD && <p className="sr-only">Step {position + 1} of 4: {STEP_NAMES[position]}</p>}
+        <div aria-hidden className="mb-4 grid grid-cols-4 gap-1.5">
+          {STEP_NAMES.map((name, i) => <span key={name} className={cn('h-1 rounded-full forced-color-adjust-none', i <= position ? 'bg-primary forced-colors:bg-[Highlight]' : 'bg-muted forced-colors:bg-[GrayText]')} />)}
+        </div>
+        <p className="sr-only">Step {position + 1} of 4: {STEP_NAMES[position]}</p>
 
-        {screen === 'spot' && (
-          <>
-            <ScreenHeading>Would you send this email?</ScreenHeading>
-            <SpotTheLine
-              key={state.startedAt}
-              situation={CHALLENGE}
-              answer={answer}
-              onAnswer={test.answer}
-              feedback={answer === null ? null : feedbackFor(answer, CHALLENGE.draft)}
-            />
-          </>
-        )}
-        {screen === 'brief' && <ImproveBrief goal={goal} onGoal={test.chooseGoal} />}
-        {screen === 'result' && goal && answer !== null && <Consequence goal={goal} verdict={verdictFor(answer, CHALLENGE.draft)} />}
-        {screen === 'card' && <PromptCard goal={goal} finished={goal !== null && !state.skippedToCard} value={prompt} onChange={setPrompt} target={promptBox} onOpen={test.open} />}
-        {screen === 'style' && (
-          <TrainIntern
-            value={style}
-            goal={styleGoal}
-            onChange={setStyle}
-            stylist={stylist}
-            sessionId={sessionId}
-            target={instructionsBox}
-            onPersonalized={(method) => analytics.track('style_personalized', { method })}
-          />
-        )}
-        {screen === 'check' && <BlindCheck id={check.id} answer={check.answer} onAnswer={test.answerCheck} onPick={test.pickCheck} />}
-        {screen === 'setup' && (
-          <SetupGuide instructions={instructionsOf(style, styleGoal)} starter={isUntouched(style)} onCopied={() => analytics.track('workflow_copied')} onOpenStyle={() => test.open('style')} />
-        )}
-
-        {(screen === 'spot' || screen === 'brief') && (
-          <button type="button" onClick={test.skipToCard} className={cn('mt-6 inline-flex min-h-11 items-center rounded text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>
-            Just want the prompt? Go straight to it
-          </button>
-        )}
+        {screen === 'meet' && <Meet />}
+        {screen === 'feedback' && <Feedback key={state.startedAt} state={state} onToggle={test.toggle} onAsIs={test.toggleAsIs} />}
+        {screen === 'payoff' && <Payoff state={state} live={live} sessionId={sessionId} />}
+        {screen === 'card' && <InstructionCard card={card} target={cardText} analytics={analytics} />}
       </main>
 
       {/* Sticky only when there's height to spare: not in landscape or with very large text. */}
@@ -148,22 +101,38 @@ export function ReplyTest({ stylist, analytics }: { stylist: Stylist | null; ana
               <ArrowLeft aria-hidden className="h-5 w-5" /> <span className="hidden sm:inline">Back</span>
             </button>
           )}
-          {screen === 'spot' && (answer === null ? pass(test.answer) : <Next onClick={test.next}>Fix the brief</Next>)}
-          {screen === 'brief' && (goal ? <Next onClick={test.next}>See what changes</Next> : <button type="button" disabled className={wide}>Pick one to continue</button>)}
-          {screen === 'result' && <Next onClick={test.next}>Take the prompt</Next>}
-          {screen === 'card' && <CopyButton primary className="min-w-0 flex-1 basis-40" text={prompt} target={promptBox} label="Copy the prompt" onCopied={() => analytics.track('card_copied')} />}
-          {screen === 'style' && <CopyButton primary className="min-w-0 flex-1 basis-40" text={instructionsOf(style, styleGoal)} target={instructionsBox} label="Copy my instructions" onCopied={() => analytics.track('style_copied')} />}
-          {screen === 'check' && (check.answer === null ? pass(test.answerCheck) : toCard)}
-          {screen === 'setup' && toCard}
+          {screen === 'meet' && <Next onClick={test.next}>Give your intern feedback</Next>}
+          {screen === 'feedback' && (hasFeedback(state)
+            ? <Next onClick={test.next}>Give it a new email</Next>
+            : <button type="button" disabled className={wide}>Pick one to continue</button>)}
+          {screen === 'payoff' && (vote === null ? (
+            <div role="group" aria-labelledby="vote" className="min-w-0 flex-1 basis-40">
+              <p id="vote" className="mb-2 flex flex-wrap items-center justify-between gap-x-3 font-semibold">Which would you send?
+                <button type="button" onClick={test.next} className={cn('-my-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded text-sm font-normal text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>Skip</button>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => cast('with')}>{asIs ? 'Status first' : 'With feedback'}</button>
+                <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => cast('without')}>{asIs ? 'Usual style' : 'Without it'}</button>
+              </div>
+            </div>
+          ) : (
+            <div ref={afterVote} tabIndex={-1} className="min-w-0 flex-1 basis-40 outline-none">
+              <p role="status" className="mb-2 text-sm">{reaction}</p>
+              <Next className="w-full" onClick={test.next}>Get my instructions</Next>
+            </div>
+          ))}
+          {screen === 'card' && <CopyButton primary className="min-w-0 flex-1 basis-40" text={card} target={cardText} label="Copy my instructions" onCopied={() => analytics.track('instructions_copied')} />}
         </div>
       </div>
     </div>
   );
 }
 
-function Next({ onClick, children }: { onClick: () => void; children: string }) {
+const wide = cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words');
+
+function Next({ onClick, children, className }: { onClick: () => void; children: string; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words')}>
+    <button type="button" onClick={onClick} className={cn(wide, className)}>
       {children} <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
     </button>
   );

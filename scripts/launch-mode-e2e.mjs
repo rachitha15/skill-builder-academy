@@ -56,41 +56,32 @@ const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 };
 const title = (page, name) => page.getByRole('heading', { level: 1, name, exact: true });
-/** The whole challenge, then the optional second draft. Returns what was on screen. */
-async function complete(page) {
-  await title(page, 'Would you send this email?').waitFor();
-  await page.getByTestId('draft').getByRole('button', { name: /Finance will confirm/ }).click();
-  const caught = await page.getByTestId('feedback').innerText();
-  await button(page, 'Fix the brief').click();
-  await page.getByRole('radio').nth(1).check();
-  await button(page, 'See what changes').click();
-  const reply = await page.getByTestId('improved-reply').innerText();
-  await button(page, 'Take the prompt').click();
-  await title(page, 'Your email prompt').waitFor();
-  const prompt = await page.getByLabel('Edit it if you like').inputValue();
-  await page.getByRole('button', { name: /Try one more/ }).click();
-  await button(page, 'I’m not sure').click();
-  const better = await page.getByTestId('better-reply').innerText();
-  await button(page, 'Back to my prompt').click();
-  await title(page, 'Your email prompt').waitFor();
-  return /You caught the risky promise yourself/.test(caught) && /three completed sections or postpone/.test(reply) && /Never invent facts/.test(prompt) && better.length > 80;
+const LIVE = /AI write both/;
+async function toPayoff(page) {
+  await title(page, 'Meet your AI intern').waitFor();
+  await button(page, 'Give your intern feedback').click();
+  await button(page, 'Lead with the actual status').click();
+  await button(page, 'Make it shorter').click();
+  const rewrite = await page.getByTestId('draft').innerText();
+  await button(page, 'Give it a new email').click();
+  await title(page, 'Your intern remembered').waitFor();
+  return rewrite;
 }
-const SAMPLE = 'Hi Zorblax,\n\nThe kettle order is late. I would rather swap the supplier than wait. Can you say yes by lunch?\n\nPim';
-/** From the prompt to a pressed "Send to Groq", with a check just before that nothing has left the page. */
-async function personalize(page, backend) {
-  await page.getByRole('button', { name: /Train your AI Intern/ }).click();
-  await page.getByText('Add your own rules or writing').click();
-  await page.getByLabel('A short email you wrote').fill(SAMPLE);
-  await page.waitForTimeout(150);
-  const quietUntilAsked = backend.length === 0 && (await page.getByText(/go through our server to Groq/).isVisible());
-  await button(page, 'Send to Groq and personalize').click();
-  return quietUntilAsked;
+/** The whole exercise. True if what was on screen was right. */
+async function complete(page) {
+  const rewrite = await toPayoff(page);
+  const mine = await page.getByTestId('draft-with').innerText();
+  await button(page, 'With feedback').click();
+  await button(page, 'Get my instructions').click();
+  await title(page, 'Take your intern with you').waitFor();
+  const card = await page.getByTestId('card').innerText();
+  return /^Hi Maya,\s+The report is not finished yet/.test(rewrite) && /^Hi Daniel,\s+Only 12 of the 20 laptops/.test(mine) && /Lead with the actual status[^]*Keep it short[^]*Never invent facts/.test(card);
 }
 
 try {
-  const launch = await site('launch', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_STYLE_PROVIDER: '' });
-  const live = await site('launch-ai', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_STYLE_PROVIDER: 'groq' });
-  const full = await site('full', { VITE_LAUNCH_MODE: 'full', VITE_REPLY_TEST_STYLE_PROVIDER: '' });
+  const launch = await site('launch', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_LIVE_PROVIDER: '' });
+  const live = await site('launch-ai', { VITE_LAUNCH_MODE: 'reply-test', VITE_REPLY_TEST_LIVE_PROVIDER: 'groq' });
+  const full = await site('full', { VITE_LAUNCH_MODE: 'full', VITE_REPLY_TEST_LIVE_PROVIDER: '' });
   browser = await chromium.launch();
 
   // --- What ships
@@ -112,16 +103,16 @@ try {
     const { context, page, backend, problems } = await open();
     await page.goto(launch.base);
     const hrefs = await page.locator('a').evaluateAll((all) => all.map((a) => a.getAttribute('href')));
-    check('homepage links only to itself, the Reply Test and the author', hrefs.every((h) => ['/', '/reply-test', 'https://rachithasuresh.com'].includes(h)), hrefs.join(' '));
+    check('homepage links only to itself, the Reply Test, the author and the three surveys', hrefs.every((h) => ['/', '/reply-test', 'https://rachithasuresh.com'].includes(h) || /^https:\/\/(www\.omnicalculator\.com|www-cms\.pipedriveassets\.com|preply\.com)\//.test(h)), hrefs.join(' '));
     check('homepage does not mention courses', !/course|module|playbooks with AI/i.test(await page.locator('body').innerText()));
-    await page.getByRole('link', { name: 'Try the Reply Test' }).click();
+    await page.getByRole('link', { name: 'Meet your intern' }).click();
     await page.waitForURL('**/reply-test');
-    check('anonymous visitor completes the challenge and the second draft from the homepage', await complete(page));
+    check('anonymous visitor completes the exercise from the homepage', await complete(page));
     check('that visit made no backend request at all', backend.length === 0, backend.join(' '));
     check('that visit left nothing in localStorage or cookies', (await page.evaluate(() => localStorage.length)) === 0 && (await context.cookies()).length === 0);
     await page.getByRole('link', { name: 'Untutorial home' }).click();
-    await page.getByRole('heading', { name: 'AI wrote your email. Would you send it?' }).waitFor();
-    check('homepage title is back after leaving the exercise', (await page.title()) === 'Untutorial: would you send the email AI wrote?', await page.title());
+    await page.getByRole('heading', { name: 'Train your AI intern in 60 seconds' }).waitFor();
+    check('homepage title is back after leaving the exercise', (await page.title()) === 'Untutorial: train your AI intern in 60 seconds', await page.title());
     check('no page errors', problems.length === 0, problems.join(' | '));
     await context.close();
   }
@@ -142,51 +133,63 @@ try {
     const after = await page.evaluate(() => [localStorage.getItem('untutorial-progress'), localStorage.getItem('untutorial-lenny-progress')]);
     check('saved course progress is untouched', after.every((v) => v === progress));
     check('course addresses made no backend request', backend.length === 0, backend.join(' '));
-    await page.getByRole('link', { name: 'Try the Reply Test' }).click();
+    await page.getByRole('link', { name: 'Meet your intern' }).click();
     await page.waitForURL('**/reply-test');
     check('coming soon leads to the Reply Test', problems.length === 0, problems.join(' | '));
     await context.close();
   }
 
-  // --- The AI option switched on, first working, then with every kind of failure
+  // --- The live option switched on, first working, then with every kind of failure
+  const pair = {
+    provider: 'groq',
+    without: 'Dear Daniel,\n\nThank you for the delivery today. We ordered 20 laptops, and 12 arrived. Please confirm a delivery date for the other 8 by 3 PM on Thursday, as our new hires start on Monday.\n\nKind regards,',
+    with: 'Hi Daniel,\n\n8 of our 20 laptops are missing; 12 arrived today. Can you confirm a delivery date by 3 PM on Thursday? New hires start on Monday.\n\nThanks,',
+  };
   {
     const { context, page, backend, problems } = await open();
     const sent = [];
-    const sampleReply = "Hi Maya,\n\nThree sections are ready, but our financial figures don't match Finance's and there's no date for a fix. Would you rather present those three or postpone? I'll update you by 10 AM tomorrow.\n\nThanks,";
     await page.route('**/functions/v1/**', (route) => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ status: 200, json: { provider: 'groq', styleRules: ['Open with the problem.'], instructions: 'x'.repeat(60), sampleReply } });
+      return route.fulfill({ status: 200, json: pair });
     });
     await page.goto(`${live.base}/reply-test`);
-    const done = await complete(page);
-    check('AI option on: the challenge itself still makes no request', done && backend.length === 0, backend.join(' '));
-    const quiet = await personalize(page, backend);
-    await page.getByText(/written by AI \(Groq\)/).waitFor();
-    check('AI option on: nothing is sent until the button that names the provider', quiet && sent.length === 1 && sent[0].samples[0].includes('kettle'));
-    check('AI option on: its answer is shown, and the safety rules are kept', (await page.getByTestId('sample-reply').innerText()).includes('no date for a fix') && /Open with the problem[\s\S]*Never send an email without my explicit approval\.$/.test(await page.getByLabel(/Your standing instructions/).inputValue()) && !problems.length, problems.join(' | '));
+    await toPayoff(page);
+    await page.waitForTimeout(150);
+    const quiet = backend.length === 0 && (await page.getByText(/your choices to Groq/).isVisible());
+    await page.getByRole('button', { name: LIVE }).click();
+    await page.getByText(/just written by Groq/).waitFor();
+    check('live option: nothing is sent until the button that names the provider', quiet && sent.length === 1);
+    check('live option: only the choices are sent', JSON.stringify(Object.keys(sent[0]).sort()) === '["preferences","provider","sessionId"]' && sent[0].preferences.join() === 'status,short', JSON.stringify(sent[0]));
+    check('live option: both new drafts are shown', (await page.getByTestId('draft-with').innerText()).startsWith('Hi Daniel,\n\n8 of our 20') && (await page.getByTestId('draft-without').innerText()).startsWith('Dear Daniel') && !problems.length, problems.join(' | '));
     await context.close();
+    const other = await open();
+    await other.page.goto(`${live.base}/reply-test`);
+    check('live option: the exercise itself never needs it', (await complete(other.page)) && other.backend.length === 0, other.backend.join(' '));
+    await other.context.close();
   }
-  const answer = (over) => ({ provider: 'groq', styleRules: ['Be short.'], instructions: 'x'.repeat(60), sampleReply: 'Hi Maya, three sections are ready.', ...over });
   const failures = {
-    'server error': [(route) => route.fulfill({ status: 500, body: 'boom' }), /didn’t give us an answer/],
-    'model unavailable': [(route) => route.fulfill({ status: 503, json: { code: 'TEMPORARY_UNAVAILABLE' } }), /didn’t give us an answer/],
+    'server error': [(route) => route.fulfill({ status: 500, body: 'boom' }), /didn’t give a usable answer/],
+    'model unavailable': [(route) => route.fulfill({ status: 503, json: { code: 'TEMPORARY_UNAVAILABLE' } }), /didn’t give a usable answer/],
     'limit reached (429)': [(route) => route.fulfill({ status: 429, json: { code: 'RATE_LIMITED' } }), /reached its limit/],
-    'no connection': [(route) => route.abort(), /didn’t give us an answer/],
-    'invalid JSON': [(route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"styleRules": [' }), /didn’t give us an answer/],
-    'invented facts': [(route) => route.fulfill({ status: 200, json: answer({ sampleReply: "Hi Maya, three sections are ready but our figures don't match Finance's. Finance will confirm by 10 AM tomorrow. Shall we present?" }) }), /didn’t give us an answer/],
+    'no connection': [(route) => route.abort(), /didn’t give a usable answer/],
+    'invalid JSON': [(route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"without": [' }), /didn’t give a usable answer/],
+    'invented facts': [(route) => route.fulfill({ status: 200, json: { ...pair, with: pair.with.replace('Thursday', 'Friday') } }), /didn’t give a usable answer/],
   };
-  for (const [name, [handler, message]] of Object.entries(failures)) {
+  await Promise.all(Object.entries(failures).map(async ([name, [handler, message]]) => {
     const { context, page, backend, problems } = await open();
     await page.route('**/functions/v1/**', handler);
     await page.goto(`${live.base}/reply-test`);
-    await button(page, 'Just want the prompt? Go straight to it').click();
-    await personalize(page, backend);
-    const told = await page.getByTestId('style-status').filter({ hasText: message }).waitFor().then(() => true, () => false);
-    const kept = (await page.getByLabel(/Your standing instructions/).inputValue()).startsWith('When I ask you to draft an email') && /No AI was used/.test(await page.getByTestId('style-source').innerText());
-    check(`${name}: says so, keeps the browser-built instructions`, told && kept && !problems.length, `${told} ${kept} ${problems}`);
+    await toPayoff(page);
+    await page.getByRole('button', { name: LIVE }).click();
+    const told = await page.getByTestId('live-status').filter({ hasText: message }).waitFor().then(() => true, () => false);
+    const kept = /^Hi Daniel,\s+Only 12 of the 20 laptops/.test(await page.getByTestId('draft-with').innerText()) && (await page.getByText('No live AI').isVisible());
+    await button(page, 'With feedback').click();
+    await button(page, 'Get my instructions').click();
+    const on = await title(page, 'Take your intern with you').waitFor().then(() => true, () => false);
+    check(`${name}: says so, keeps the written examples and lets the learner go on`, told && kept && on && !problems.length, `${told} ${kept} ${on} ${problems}`);
     check(`${name}: one request, to the Reply Test's own endpoint`, backend.length === 1 && backend[0].includes(OWN_ENDPOINT), backend.join(' '));
     await context.close();
-  }
+  }));
 
   // --- Turning it off
   {
@@ -201,7 +204,7 @@ try {
       ['/course/module/1', 'Module 1', '/course/skills/1'],
       ['/course/lenny', 'Build a PM Playbook'],
       ['/survey', 'AI at Work'],
-      ['/reply-test', 'Would you send this email?'],
+      ['/reply-test', 'Meet your AI intern'],
     ]) {
       await page.goto(full.base + url);
       const found = await page.getByText(text).first().waitFor().then(() => true, () => false);
@@ -215,7 +218,7 @@ try {
     const { context, page } = await open({ viewport: { width, height: 844 } });
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
     await page.goto(launch.base);
-    await title(page, 'AI wrote your email. Would you send it?').waitFor();
+    await title(page, 'Train your AI intern in 60 seconds').waitFor();
     check(`home at ${width}px fits with text at 200%`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await context.close();
   }
@@ -230,7 +233,7 @@ try {
         const doc = document.documentElement;
         if (doc.scrollWidth > doc.clientWidth) return 'horizontal overflow';
         const small = [...document.querySelectorAll('a, button')].filter((el) => { const r = el.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; });
-        const cta = [...document.querySelectorAll('main a')].find((a) => a.textContent.includes('Try the Reply Test')).getBoundingClientRect();
+        const cta = [...document.querySelectorAll('main a')].find((a) => a.textContent.includes('Meet your intern')).getBoundingClientRect();
         return small.length ? `small target: ${small[0].textContent}` : cta.bottom > innerHeight ? 'main button is below the fold' : '';
       });
       check(`${name} at ${width}px: fits, targets are large enough, button visible at once`, !issue, issue);

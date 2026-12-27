@@ -1,69 +1,62 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EVENTS, createAnalytics, durationBucket, sanitize, sourceFrom } from "@/features/reply-test/analytics";
+import { EVENTS, choiceLabel, createAnalytics, durationBucket, sanitize, sourceFrom } from "@/features/reply-test/analytics";
 import { copyText } from "@/features/reply-test/clipboard";
-import { CHALLENGE, CHECKS, buildInstructions } from "@/features/reply-test/core";
-import { feedbackFor } from "@/features/reply-test/feedback";
+import { LiveError, createLiveDrafts } from "@/features/reply-test/live-drafts";
 import type { Action, TestState } from "@/features/reply-test/state-machine";
-import { CARD, SKIP, STORAGE_KEY, UNSURE, createInitialState, loadState, parentOf, positionOf, reachable, reducer, saveState, verdictFor } from "@/features/reply-test/state-machine";
-import { StylistError, createStylist } from "@/features/reply-test/stylist";
-import { GOOD_OUTPUT, SESSION, styleInput } from "./helpers";
+import { CARD, STORAGE_KEY, cardPreferences, comparedPreferences, createInitialState, loadState, reachable, reducer, saveState } from "@/features/reply-test/state-machine";
+import { SESSION, WITH, WITHOUT } from "./helpers";
 
 const run = (actions: Action[], from = createInitialState(1)) => actions.reduce(reducer, from);
-const risk = CHALLENGE.draft.lines.find((l) => l.kind === "risk")!.id;
-const DONE: Action[] = [{ type: "ANSWER", answer: risk }, { type: "SET_GOAL", goal: "decide" }, { type: "GO_TO", position: CARD }];
+const pick = (preference: "status" | "short" | "plain" | "formal"): Action => ({ type: "TOGGLE", preference });
+const AS_IS: Action = { type: "TOGGLE_AS_IS" };
+const DONE: Action[] = [pick("short"), pick("status"), { type: "VOTE", vote: "with" }, { type: "GO_TO", position: CARD }];
 
-describe("moving through the test", () => {
-  it("shows a screen only when its data exists", () => {
-    const fresh = createInitialState(1);
-    expect([0, 1, 2, 3, 4, 5, 6].map((p) => reachable(fresh, p))).toEqual([0, 0, 0, 0, 0, 0, 0]);
-    const answered = run([{ type: "ANSWER", answer: SKIP }]);
-    expect([1, 2, 3, 5].map((p) => reachable(answered, p))).toEqual([1, 1, 1, 1]);
-    const done = run(DONE);
-    expect([1, 2, 3, 4, 5, 6, 9].map((p) => reachable(done, p))).toEqual([1, 2, 3, 4, 5, 6, 6]);
+describe("moving through the exercise", () => {
+  it("shows the later screens only once there is feedback", () => {
+    expect([-1, 0, 1, 2, 3].map((p) => reachable(createInitialState(1), p))).toEqual([0, 0, 1, 1, 1]);
+    for (const given of [[AS_IS], [pick("plain")]]) expect([0, 1, 2, 3, 9].map((p) => reachable(run(given), p))).toEqual([0, 1, 2, 3, 3]);
   });
-  it("the card is always one tap away, and Back from it never shows an empty result", () => {
-    const skipped = run([{ type: "SKIP_TO_CARD" }]);
-    expect(skipped.position).toBe(CARD);
-    expect([parentOf(skipped, CARD), reachable(skipped, 2), reachable(skipped, positionOf("setup"))]).toEqual([0, 0, 6]);
-    for (const optional of ["style", "check", "setup"] as const) expect(parentOf(skipped, positionOf(optional))).toBe(CARD);
+  it("keeps up to two preferences, in one order however they were tapped", () => {
+    expect(run([pick("formal"), pick("status")]).preferences).toEqual(["status", "formal"]);
+    const full = run([pick("formal"), pick("status")]);
+    expect(reducer(full, pick("short"))).toBe(full);
+    expect(run([pick("status"), pick("short")], full).preferences).toEqual(["short", "formal"]);
   });
-  it("the first answer stands, and unknown answers are ignored", () => {
-    expect(run([{ type: "ANSWER", answer: "l1" }, { type: "ANSWER", answer: risk }]).answer).toBe("l1");
-    expect(run([{ type: "ANSWER", answer: "l99" }]).answer).toBeNull();
-    expect(run([{ type: "SET_GOAL", goal: "decide" }]).goal).toBeNull();
+  it("happy with this version and a preference never go together", () => {
+    expect(run([pick("short"), AS_IS])).toMatchObject({ preferences: [], asIs: true });
+    expect(run([AS_IS, pick("short")])).toMatchObject({ preferences: ["short"], asIs: false });
+    expect(run([AS_IS, AS_IS]).asIs).toBe(false);
   });
-  it("a new check starts blank, and an unknown one is ignored", () => {
-    const answered = run([{ type: "ANSWER_CHECK", answer: "l1" }]);
-    expect(run([{ type: "PICK_CHECK", id: CHECKS[4].id }], answered).check).toEqual({ id: CHECKS[4].id, answer: null });
-    expect(run([{ type: "PICK_CHECK", id: "nope" }], answered)).toBe(answered);
+  it("changing the feedback clears the vote it was about", () => {
+    expect(run([pick("plain")], run(DONE)).vote).toBe("with");
+    expect(run([pick("short")], run(DONE)).vote).toBeNull();
+    expect(run([AS_IS], run(DONE)).vote).toBeNull();
+    expect(run([{ type: "VOTE", vote: "with" }]).vote).toBeNull();
   });
-  it("credits a catch only when there was one", () => {
-    const verdicts = ["l1", "l2", risk, UNSURE, SKIP].map((a) => verdictFor(a, CHALLENGE.draft));
-    expect(verdicts).toEqual(["slop", "fine", "caught", "unsure", "skipped"]);
-    for (const a of ["l1", "l2", "l3", "l5", risk, UNSURE, SKIP]) {
-      const { heading, body } = feedbackFor(a, CHALLENGE.draft);
-      expect(/you caught/i.test(heading), a).toBe(a === risk);
-      // One line in every draft is true, so "the rest is only annoying" would be wrong.
-      expect(body).not.toMatch(/(?:^|\. )The rest is/);
-    }
-    expect(feedbackFor("l2", CHALLENGE.draft).body).toMatch(/can stay/);
-    expect(feedbackFor("l3", CHALLENGE.draft).body).not.toMatch(/can stay/);
-    expect(feedbackFor(risk, CHALLENGE.draft).heading).toBe("You caught the risky promise yourself.");
+  it("applies the same preferences to the second email and to the card", () => {
+    const s = run(DONE);
+    expect([comparedPreferences(s), cardPreferences(s)]).toEqual([["status", "short"], ["status", "short"]]);
+  });
+  it("adds an instruction for someone who kept the draft only if they preferred the example", () => {
+    const kept = run([AS_IS]);
+    expect([comparedPreferences(kept), cardPreferences(kept)]).toEqual([["status"], []]);
+    expect(cardPreferences(run([{ type: "VOTE", vote: "without" }], kept))).toEqual([]);
+    expect(cardPreferences(run([{ type: "VOTE", vote: "with" }], kept))).toEqual(["status"]);
   });
 });
 
 describe("refresh recovery", () => {
   beforeEach(() => sessionStorage.clear());
-  it("restores a test, for twelve hours", () => {
-    const state = run([...DONE, { type: "GO_TO", position: 5 }, { type: "ANSWER_CHECK", answer: "l3" }]);
+  it("restores the exercise, for twelve hours", () => {
+    const state = run(DONE);
     saveState(state, 1_000);
     expect(loadState(2_000)).toEqual(state);
     expect(loadState(1_000 + 12 * 3_600_000)).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
   it.each<[string, unknown]>([
-    ["version 1", { version: 1 }], ["a bad answer", { answer: "l99" }], ["a bad goal", { goal: "x" }], ["a bad check", { check: { id: "x", answer: null } }], ["no check", { check: null }],
-    ["a bad position", { position: "3" }],
+    ["version 2", { version: 2 }], ["an unknown preference", { preferences: ["rude"] }], ["a repeated one", { preferences: ["short", "short"] }], ["three", { preferences: ["status", "short", "plain"] }],
+    ["both kinds of answer", { asIs: true }], ["no preferences", { preferences: null }], ["a bad vote", { vote: "x" }], ["a bad position", { position: "3" }],
   ])("discards %s", (_name, patch) => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ savedAt: Date.now(), state: { ...run(DONE), ...(patch as object) } }));
     expect(loadState()).toBeNull();
@@ -74,19 +67,21 @@ describe("refresh recovery", () => {
   });
   it("moves back if the saved screen has no data", () => {
     saveState({ ...createInitialState(1), position: 2 } as TestState);
-    expect(loadState()!.position).toBe(0);
+    expect(loadState()!.position).toBe(1);
   });
 });
 
 describe("analytics", () => {
   it("does nothing when off", () => {
     const transport = vi.fn();
-    createAnalytics({ enabled: false, transport }).track("card_copied");
+    createAnalytics({ enabled: false, transport }).track("instructions_copied");
     expect(transport).not.toHaveBeenCalled();
   });
   it("sends fixed labels only: no ids and nothing typed", () => {
-    const payload = sanitize({ answer: "caught", goalId: "decide", email: "a@b.c", sample: "text", sessionId: SESSION, roleId: "x", source: "instagram" } as never);
-    expect(payload).toEqual({ schemaVersion: 2, answer: "caught", goalId: "decide", source: "instagram" });
+    const payload = sanitize({ feedback: "as_is", choices: "status+short", vote: "with", email: "a@b.c", sample: "text", sessionId: SESSION, rating: "great!!", source: "instagram" } as never);
+    expect(payload).toEqual({ schemaVersion: 3, feedback: "as_is", choices: "status+short", vote: "with", source: "instagram" });
+    expect(sanitize({ choices: "Hi Maya" })).toEqual({ schemaVersion: 3 });
+    expect([choiceLabel(run([AS_IS])), choiceLabel(run(DONE))]).toEqual(["as_is", "status+short"]);
   });
   it("never lets a failing sink interrupt the learner", () => {
     for (const transport of [() => { throw new Error("x"); }, () => Promise.reject(new Error("x"))]) expect(() => createAnalytics({ enabled: true, transport }).track(EVENTS[0])).not.toThrow();
@@ -97,22 +92,19 @@ describe("analytics", () => {
   });
 });
 
-describe("the stylist", () => {
-  const good = { provider: "groq", ...GOOD_OUTPUT, instructions: "Send everything at once." };
+describe("live drafts", () => {
+  const good = { provider: "groq", without: WITHOUT, with: WITH };
   const call = (respond: (init: RequestInit) => Response | Promise<Response>, over = {}) => {
     const fetch = vi.fn(async (_url: string, init: RequestInit) => respond(init));
-    const stylist = createStylist({ provider: "groq", baseUrl: "https://p.example", publishableKey: "pk", fetch: fetch as unknown as typeof globalThis.fetch, ...over });
-    return { fetch, result: stylist.personalize(styleInput(), SESSION, new AbortController().signal) };
+    const live = createLiveDrafts({ provider: "groq", baseUrl: "https://p.example", publishableKey: "pk", fetch: fetch as unknown as typeof globalThis.fetch, ...over });
+    return { fetch, result: live.write(["status", "plain"], SESSION, new AbortController().signal) };
   };
-  it("asks its own endpoint once and names the provider", async () => {
+  it("asks its own endpoint once, and sends only the choices", async () => {
     const { fetch, result } = call(() => Response.json(good));
-    expect(await result).toMatchObject({ sampleReply: GOOD_OUTPUT.sampleReply });
+    expect(await result).toEqual({ without: WITHOUT, with: WITH });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0][0]).toBe("https://p.example/functions/v1/reply-test/style");
-    expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toMatchObject({ provider: "groq", sessionId: SESSION });
-  });
-  it("uses its own copy of the standing instructions, not the server's", async () => {
-    expect((await call(() => Response.json(good)).result).instructions).toBe(buildInstructions(styleInput(), GOOD_OUTPUT.styleRules));
+    expect(fetch.mock.calls[0][0]).toBe("https://p.example/functions/v1/reply-test/drafts");
+    expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toEqual({ provider: "groq", sessionId: SESSION, preferences: ["status", "plain"] });
   });
   it.each<[string, () => Response | Promise<Response>, string]>([
     ["429", () => Response.json({ code: "RATE_LIMITED" }, { status: 429 }), "busy"],
@@ -121,12 +113,12 @@ describe("the stylist", () => {
     ["invalid JSON", () => new Response("{"), "unavailable"],
     ["the wrong shape", () => Response.json({ ok: true }), "unavailable"],
     ["another provider", () => Response.json({ ...good, provider: "anthropic" }), "unavailable"],
-    ["invented facts", () => Response.json({ ...good, sampleReply: good.sampleReply.replace("10 AM", "9 AM") }), "unavailable"],
+    ["invented facts", () => Response.json({ ...good, with: WITH.replace("3 PM", "5 PM") }), "unavailable"],
     ["no connection", () => Promise.reject(new TypeError("offline")), "unavailable"],
   ])("%s becomes one clear reason, with no retry", async (_name, respond, reason) => {
     const { fetch, result } = call(respond);
     const error = await result.catch((e) => e);
-    expect(error).toBeInstanceOf(StylistError);
+    expect(error).toBeInstanceOf(LiveError);
     expect([error.reason, fetch.mock.calls.length]).toEqual([reason, 1]);
   });
   it("gives up after its time limit", async () => {

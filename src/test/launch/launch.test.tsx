@@ -3,7 +3,6 @@ import path from "node:path";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FullApp from "@/App";
-import { CHALLENGE, STYLE_PATTERNS } from "@/features/reply-test/core";
 import LaunchApp from "@/launch/LaunchApp";
 import { hasSavedCourse } from "@/launch/CoursesComingSoon";
 import { parseLaunchMode } from "@/launch/launch-mode";
@@ -43,20 +42,25 @@ describe("the flag", () => {
 describe("launch mode", () => {
   it("home promotes only the Reply Test", () => {
     visit(LaunchApp, "/");
-    expect(screen.getByRole("link", { name: /Try the Reply Test/ }).getAttribute("href")).toBe("/reply-test");
-    expect(links().filter((href) => /course|survey/.test(href!))).toEqual([]);
+    expect(screen.getByRole("link", { name: /Meet your intern/ }).getAttribute("href")).toBe("/reply-test");
+    expect(links().filter((href) => /^\/(?:course|survey)/.test(href!))).toEqual([]);
     expect(document.body.textContent).not.toMatch(/course|module|playbooks with AI|Claude|waitlist/i);
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("home shows the real draft without giving the answer away", () => {
+  it("home leads with training the intern, and keeps the survey figures lower down with their sources", () => {
     visit(LaunchApp, "/");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Train your AI intern in 60 seconds");
     const text = document.querySelector("main")!.textContent!;
-    expect(text).toContain(CHALLENGE.incoming);
-    for (const line of CHALLENGE.draft.lines) expect(text).toContain(line.text);
-    for (const hint of [CHALLENGE.draft.risk.explanation, ...CHALLENGE.draft.lines.map((l) => l.note), ...Object.values(STYLE_PATTERNS).map((p) => p.label)]) if (hint) expect(text).not.toContain(hint);
-    expect(document.querySelector("main figure mark, main figure [class*=destructive], main figure [class*=primary]")).toBeNull();
-    expect(text).not.toMatch(/minute|seconds/i);
+    expect(text).toMatch(/better first drafts/);
+    expect(text.indexOf("What you’ll do")).toBeLessThan(text.indexOf("25%"));
+    expect(text).toMatch(/People described their own habits, so these aren’t figures for all email/);
+    const sources = links().filter((href) => /^https/.test(href!) && !/rachithasuresh/.test(href!));
+    expect(sources).toEqual([
+      "https://www.omnicalculator.com/reports/ai-personality-shift",
+      "https://www-cms.pipedriveassets.com/documents/AI-and-Humanity-at-Work.pdf#page=9",
+      "https://preply.com/en/blog/ai-and-workplace-communication-survey/",
+    ]);
   });
 
   it.each(COURSE_URLS)("%s shows the coming-soon page at the same address", (url) => {
@@ -75,7 +79,7 @@ describe("launch mode", () => {
 
   it("opens the Reply Test and the survey", async () => {
     visit(LaunchApp, "/reply-test");
-    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 })).textContent).toMatch(/Would you send this email/);
+    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 })).textContent).toMatch(/Meet your AI intern/);
     cleanup();
     visit(LaunchApp, "/survey");
     expect((await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 })).textContent).toMatch(/AI at Work/);
@@ -140,9 +144,10 @@ describe("isolation", () => {
   function reach(entry: string, seen = new Set<string>()): Set<string> {
     if (seen.has(entry)) return seen;
     seen.add(entry);
+    if (/\.(webp|css)$/.test(entry)) return seen;
     for (const [, spec] of readFileSync(entry, "utf8").matchAll(/(?:from|import)\s*\(?\s*['"]((?:@\/|\.)[^'"]+)['"]/g)) {
       const base = spec.startsWith("@/") ? path.resolve("src", spec.slice(2)) : path.resolve(path.dirname(entry), spec);
-      const file = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")].find((f) => /\.(tsx?|json)$/.test(f) && statSync(f, { throwIfNoEntry: false })?.isFile());
+      const file = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")].find((f) => /\.(tsx?|json|webp|css)$/.test(f) && statSync(f, { throwIfNoEntry: false })?.isFile());
       if (!file) throw new Error(`cannot resolve ${spec} from ${entry}`);
       reach(file, seen);
     }

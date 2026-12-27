@@ -23,7 +23,7 @@ export function CoursesComingSoon() {
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-16 sm:px-8">
         <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Courses are coming soon</h1>
         <p className="mt-5 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
-          They’re closed for now. While you’re here, try the Reply Test: find the line in an AI email that could get you into trouble.
+          They’re closed for now. While you’re here, train your AI intern: give it feedback on one email, and watch it use that on the next.
         </p>
         {hasSavedCourse() && (
           <p className="mt-5 max-w-prose border-l-2 border-primary pl-4 leading-relaxed">
@@ -32,7 +32,7 @@ export function CoursesComingSoon() {
         )}
         <div className="mt-8">
           <Link to="/reply-test" className={cn(primaryButton, 'w-full px-8 text-lg sm:w-auto')}>
-            Try the Reply Test <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
+            Meet your intern <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
           </Link>
           <p className="mt-3 text-sm text-muted-foreground">Free. No sign-up, no typing.</p>
         </div>

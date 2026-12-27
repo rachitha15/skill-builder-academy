@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import type { Analytics, AnswerKind } from './analytics';
-import { durationBucket, sourceFrom } from './analytics';
-import type { GoalId } from './core';
-import { CHALLENGE, getCheck } from './core';
-import type { Answer, OptionalScreen, Verdict } from './state-machine';
-import { CARD, createInitialState, loadState, parentOf, positionOf, reachable, reducer, saveState, screenAt, verdictFor } from './state-machine';
+import type { Analytics } from './analytics';
+import { choiceLabel, durationBucket, sourceFrom } from './analytics';
+import type { Preference } from './core';
+import type { Vote } from './state-machine';
+import { createInitialState, hasFeedback, isFull, loadState, reachable, reducer, saveState, screenAt } from './state-machine';
 
 interface HistoryState {
   /** Position this entry shows. */
@@ -14,7 +13,6 @@ interface HistoryState {
   depth?: number;
   previous?: number;
 }
-const answerKind = (v: Verdict): AnswerKind => (v === 'slop' || v === 'fine' ? 'missed' : v);
 
 export function useReplyTest(analytics: Analytics) {
   const [state, dispatch] = useReducer(reducer, undefined, () => loadState() ?? createInitialState());
@@ -72,7 +70,7 @@ export function useReplyTest(analytics: Analytics) {
   const syncEntry = (forward: boolean) => {
     const current = history.replyTest ?? 0;
     if (current === position || rewinding.current) return;
-    writeEntry(position, forward && (position > current || position > CARD));
+    writeEntry(position, forward && position > current);
   };
   // A restored test corrects its entry after mounting, once the router is listening.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,63 +87,64 @@ export function useReplyTest(analytics: Analytics) {
 
   const goTo = useCallback((next: number) => dispatch({ type: 'GO_TO', position: next }), []);
   const next = useCallback(() => goTo(latest.current.position + 1), [goTo]);
-  const open = useCallback((optional: OptionalScreen) => goTo(positionOf(optional)), [goTo]);
 
   const back = useCallback(() => {
     const s = latest.current;
     const { previous } = history;
     const entryIsOurs = history.replyTest === s.position && !!history.depth && previous !== undefined;
     if (entryIsOurs && previous !== s.position && reachable(s, previous) === previous) navigate(-1);
-    else goTo(parentOf(s, s.position));
+    else goTo(s.position - 1);
   }, [goTo, history, navigate]);
 
   const restart = useCallback(() => {
-    analytics.track('restart');
     dispatch({ type: 'RESTART', now: Date.now() });
     // Rewind to our first entry, so Back leaves the page instead of replaying old steps.
     if (history.depth) {
       rewinding.current = true;
       navigate(-history.depth);
     }
-  }, [analytics, history.depth, navigate]);
+  }, [history.depth, navigate]);
 
-  const answer = useCallback(
-    (value: Answer) => {
-      dispatch({ type: 'ANSWER', answer: value });
-      analytics.track('line_answered', { answer: answerKind(verdictFor(value, CHALLENGE.draft)) });
+  const toggle = useCallback(
+    (preference: Preference) => {
+      const s = latest.current;
+      if (!s.preferences.includes(preference) && !isFull(s)) analytics.track('feedback_selected', { feedback: preference });
+      dispatch({ type: 'TOGGLE', preference });
     },
     [analytics],
   );
-  const chooseGoal = useCallback((goal: GoalId) => dispatch({ type: 'SET_GOAL', goal }), []);
-  const skipToCard = useCallback(() => dispatch({ type: 'SKIP_TO_CARD' }), []);
-  const answerCheck = useCallback(
-    (value: Answer) => {
-      const check = getCheck(latest.current.check.id);
-      dispatch({ type: 'ANSWER_CHECK', answer: value });
-      if (check) analytics.track('check_answered', { roleId: check.roleId, answer: answerKind(verdictFor(value, check.draft)) });
+  const toggleAsIs = useCallback(() => {
+    if (!latest.current.asIs) analytics.track('feedback_selected', { feedback: 'as_is' });
+    dispatch({ type: 'TOGGLE_AS_IS' });
+  }, [analytics]);
+  const vote = useCallback(
+    (choice: Vote) => {
+      analytics.track('preference_vote', { vote: choice, choices: choiceLabel(latest.current) });
+      dispatch({ type: 'VOTE', vote: choice });
     },
     [analytics],
   );
-  const pickCheck = useCallback((id: string) => dispatch({ type: 'PICK_CHECK', id }), []);
 
   // -- View events (no-op unless analytics is switched on) --------------------------
-  // Each screen counts once per run, however often someone goes back and forth.
-  const viewed = useRef(new Set<string>());
+  // Each counts once per run, however often someone goes back and forth.
+  const seen = useRef(new Set<string>());
+  const rewritten = hasFeedback(state) && !state.asIs;
   useEffect(() => {
     const s = latest.current;
-    const view = `${s.startedAt}:${screen}`;
-    if (viewed.current.has(view)) return;
-    viewed.current.add(view);
-    if (screen === 'spot') analytics.track('test_viewed', { source: sourceFrom(window.location.search) });
-    if (screen === 'result') analytics.track('result_viewed', { goalId: s.goal ?? undefined, durationBucket: durationBucket(Date.now() - s.startedAt) });
-    if (screen === 'card') analytics.track('card_viewed', { goalId: s.goal ?? undefined });
-    if (screen === 'style') analytics.track('style_opened');
-    if (screen === 'check') analytics.track('check_opened');
-    if (screen === 'setup') analytics.track('setup_opened');
-  }, [analytics, screen]);
+    const once = (name: string, track: () => void) => {
+      const key = `${s.startedAt}:${name}`;
+      if (seen.current.has(key)) return;
+      seen.current.add(key);
+      track();
+    };
+    const timing = { durationBucket: durationBucket(Date.now() - s.startedAt) };
+    if (screen === 'meet') once('start', () => analytics.track('start', { source: sourceFrom(window.location.search) }));
+    if (screen === 'feedback' && rewritten) once('rewrite', () => analytics.track('first_rewrite_seen', timing));
+    if (screen === 'payoff') once('transfer', () => analytics.track('transfer_seen', { choices: choiceLabel(s), ...timing }));
+  }, [analytics, screen, rewritten]);
 
   return useMemo(
-    () => ({ state, screen, answer, chooseGoal, skipToCard, answerCheck, pickCheck, next, open, back, restart }),
-    [answer, answerCheck, back, chooseGoal, next, open, pickCheck, restart, screen, skipToCard, state],
+    () => ({ state, screen, toggle, toggleAsIs, vote, next, back, restart }),
+    [back, next, restart, screen, state, toggle, toggleAsIs, vote],
   );
 }

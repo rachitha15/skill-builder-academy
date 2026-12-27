@@ -1,4 +1,4 @@
-// POST /functions/v1/reply-test/style
+// POST /functions/v1/reply-test/drafts
 //
 // The only server part of the Reply Test, and optional. It refuses every request
 // unless each live setting is present and valid. See docs/reply-test/README.md.

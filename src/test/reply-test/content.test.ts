@@ -1,115 +1,181 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHALLENGE, CHECKS, DEFAULT_CHECK_ID, GOALS, GOAL_IDS, ORIGINAL_RESPONSE, PROMPT_CARD, ROLE_IDS, STARTING_BRIEF, STYLE_PATTERNS, STYLE_TAGS, WORKFLOW_PROMPT, hasPattern } from "@/features/reply-test/core";
-import type { Situation, StyleTag } from "@/features/reply-test/core";
+import type { Combination, Preference, Task } from "@/features/reply-test/core";
+import {
+  AS_IS_TEXT, BRIEF_FIELDS, COMBINATIONS, GUARDRAILS, LAPTOPS, PREFERENCES, PREFERENCE_TEXT, REPORT, buildCard, changedWords, checkDraft, combinationOf, whatChanged, wordCount,
+} from "@/features/reply-test/core";
+import meta from "@/features/reply-test/page-meta.json";
+import { renderReplyTestHtml } from "@/features/reply-test/static-page";
 
-const ALL: Situation[] = [CHALLENGE, ...CHECKS];
-const patternsOf = (s: Situation) => [...(s.draft.aside?.patterns ?? []), ...s.draft.lines.flatMap((l) => l.patterns)];
-/** Times, dates, amounts and names of days: the things a rewrite could invent. */
-const specifics = (text: string) =>
-  (text.replace(/\btwo things\b/gi, "").match(/\b\d+(?::\d+)?\s*(?:AM|PM)?\b|\b(?:monday|tuesday|wednesday|thursday|friday|tomorrow|today|this week|yesterday|tonight)\b|\b(?:two|three|four|five|hour)\b/gi) ?? []).map((s) => s.toLowerCase());
+const chosen = (c: Combination): Preference[] => (c === "none" ? [] : (c.split("+") as Preference[]));
+const all = (task: Task) => COMBINATIONS.map((c) => [c, task.drafts[c]] as const);
+const opening = (text: string) => text.split("\n\n")[1].split(/(?<!\d)[.?!](?:\s|$)/)[0];
 
-describe("every situation", () => {
-  it.each(ALL.map((s) => [s.id, s] as const))("%s: one consequential line, real style habits, complete notes", (_id, s) => {
-    const risks = s.draft.lines.filter((l) => l.kind === "risk");
-    expect(risks).toHaveLength(1);
-    // The real failure must stand on its own, not lean on a cliché; one seamless "integrates seamlessly" is allowed.
-    expect(risks[0].patterns.length).toBeLessThanOrEqual(1);
-    expect(risks[0].note).toBeUndefined();
-    expect(s.draft.lines.filter((l) => l.kind === "fine").length).toBeGreaterThan(0);
-    for (const line of s.draft.lines) {
-      if (line.kind !== "risk") expect(line.note, line.text).toBeTruthy();
-      for (const tag of line.patterns.filter((t) => t !== "forced_structure" || !line.label)) expect(hasPattern(tag, line.text), `${tag}: ${line.text}`).toBe(true);
-      if (line.kind === "slop") expect(line.patterns.length).toBeGreaterThan(0);
+// The habits of an over-polished AI draft.
+const PADDING = /finds you well|isn’t just|strong foundation|worth highlighting|fully aligned|best possible start|hesitate|reach out|kindly|at this stage|units|moment to|!|—/i;
+const CONTRACTION = /\b\w+’(?:s|t|re|ll|ve|m)\b/;
+/** Possessives and "today's" aren't contractions. */
+const contractions = (text: string) => text.replace(/\b(?:today|tomorrow)’s\b/g, "").match(new RegExp(CONTRACTION, "g")) ?? [];
+
+describe("every set of choices", () => {
+  it("covers no choice, each choice and every pair, for both emails", () => {
+    const pairs = PREFERENCES.flatMap((a, i) => PREFERENCES.slice(i + 1).map((b) => `${a}+${b}`));
+    expect([...COMBINATIONS].sort()).toEqual(["none", ...PREFERENCES, ...pairs].sort());
+    for (const task of [REPORT, LAPTOPS]) {
+      expect(Object.keys(task.drafts).sort()).toEqual([...COMBINATIONS].sort());
+      expect(new Set(Object.values(task.drafts)).size, "no two choices give the same email").toBe(COMBINATIONS.length);
     }
-    for (const tag of s.draft.aside?.patterns ?? []) expect(hasPattern(tag, s.draft.aside!.text)).toBe(true);
-    const distinct = new Set(patternsOf(s)).size;
-    expect(distinct).toBeGreaterThanOrEqual(2);
-    expect(distinct).toBeLessThanOrEqual(5);
-    expect(new Set(s.draft.lines.map((l) => l.id)).size).toBe(s.draft.lines.length);
-    expect(s.facts.some((f) => f.kind === "unknown")).toBe(true);
+    expect(combinationOf(["formal", "status"])).toBe("status+formal");
   });
 
-  it("the risky line isn't always in the same place", () => {
-    const places = CHECKS.map((c) => c.draft.lines.findIndex((l) => l.kind === "risk"));
-    for (const place of [0, 1, 2, 3]) expect(places.filter((p) => p === place).length, `line ${place + 1}`).toBeLessThanOrEqual(5);
-    expect(new Set(places).size).toBe(4);
-    expect(places[0]).not.toBe(CHALLENGE.draft.lines.findIndex((l) => l.kind === "risk"));
-  });
-  it("shows a real run of em dashes somewhere", () => {
-    expect(CHECKS.some((c) => c.draft.lines.some((l) => (l.text.match(/—/g) ?? []).length >= 3))).toBe(true);
-  });
-  it("covers all eight habits, and every role", () => {
-    expect(new Set(ALL.flatMap(patternsOf))).toEqual(new Set<StyleTag>(STYLE_TAGS));
-    expect(new Set(CHECKS.map((c) => c.roleId))).toEqual(new Set(ROLE_IDS));
-    expect(Object.keys(STYLE_PATTERNS)).toHaveLength(8);
-    // Most checks should use three or four habits.
-    expect(ALL.filter((s) => new Set(patternsOf(s)).size >= 3).length).toBeGreaterThan(ALL.length / 2);
+  it.each(all(REPORT))("report, %s: keeps every fact, and promises only the update", (_c, text) => {
+    expect(text).toMatch(/\bthree\b/i);
+    expect(text).toMatch(/Finance numbers (?:do not|don’t) (?:reconcile|match)/);
+    expect(text).toMatch(/conclusion (?:cannot be confirmed)|(?:can’t|cannot|unable to) confirm (?:the conclusion|it\b)/);
+    expect(text).toMatch(/I (?:will|’ll)|I’ll/);
+    expect(text).toMatch(/by 10 AM tomorrow/);
+    // One time, one promise, and nothing about when Finance will be done.
+    expect(text.match(/\d+/g)).toEqual(["10"]);
+    expect(text.match(/\bwill\b|’ll\b/g)).toHaveLength(1);
+    expect(text).not.toMatch(/soon|shortly|nearly|almost|on track|working with|should be|expect|because of|error|delay/i);
+    // It tells Maya where things stand. Nothing asks her to act.
+    expect(text).not.toMatch(/\?|please|let me know/i);
+    expect(text.startsWith("Hi Maya,") || text.startsWith("Dear Maya,")).toBe(true);
   });
 
-  it("the main challenge and the default check cover all eight between them", () => {
-    const check = CHECKS.find((c) => c.id === DEFAULT_CHECK_ID)!;
-    expect(check.roleId).not.toBe(CHALLENGE.roleId);
-    const seen = new Set([...patternsOf(CHALLENGE), ...patternsOf(check)]);
-    expect([...STYLE_TAGS].filter((t) => !seen.has(t))).toEqual(["inflated_vocabulary"]);
+  it.each(all(LAPTOPS))("laptops, %s: passes the same check a live draft has to pass", (_c, text) => {
+    expect(checkDraft(text)).toEqual({ ok: true, value: text });
+    expect(text.match(/\?|I would be grateful if/g), "one request").toHaveLength(1);
   });
 
-  it.each(CHECKS.map((c) => [c.id, c] as const))("%s: the better reply invents no time, number or day", (_id, c) => {
-    const given = specifics([c.incoming, ...c.facts.map((f) => f.text)].join(" "));
-    for (const s of specifics(c.better)) expect(given, `${s} in ${c.id}`).toContain(s);
-    for (const tag of STYLE_TAGS.filter((t) => t !== "forced_structure")) expect(hasPattern(tag, c.better), tag).toBe(false);
-    expect(c.better).not.toContain(c.draft.lines.find((l) => l.kind === "risk")!.text);
+  it.each(COMBINATIONS.filter((c) => c !== "none"))("%s: each choice does what it says, on both emails", (c) => {
+    for (const task of [REPORT, LAPTOPS]) {
+      const text = task.drafts[c];
+      const own = chosen(c);
+      const words = wordCount(text);
+      if (own.includes("status")) expect(opening(text)).toMatch(task === REPORT ? /not finished|isn’t finished|not yet complete/ : /12 of the 20|missing 8 of the 20/);
+      else expect(opening(text)).not.toMatch(/finished|not yet complete|missing 8|Only 12/);
+      if (own.includes("short")) {
+        expect(words).toBeLessThan(wordCount(task.drafts.none) * 0.6);
+        // Shorter than the same choice without it.
+        const other = own.find((p) => p !== "short");
+        if (other) expect(words).toBeLessThan(wordCount(task.drafts[other]));
+      }
+      if (own.includes("plain")) expect(text).not.toMatch(/reconcile|outstanding|further|therefore|confirmed|kindly|Best regards/);
+      if (own.includes("plain") && !own.includes("formal")) expect(contractions(text).length).toBeGreaterThan(0);
+      if (own.includes("formal")) {
+        expect(text).toMatch(/^Dear /);
+        expect(text).toMatch(/Kind regards,$/);
+        expect(contractions(text)).toEqual([]);
+      }
+      if (c !== "status") expect(text).not.toMatch(PADDING);
+    }
+  });
+
+  it("the draft with no choices is padded, not broken", () => {
+    for (const task of [REPORT, LAPTOPS]) {
+      expect(task.drafts.none).toMatch(PADDING);
+      expect(wordCount(task.drafts.none)).toBeLessThan(90);
+      expect(task.drafts.none.match(/—/g)).toHaveLength(1);
+    }
+  });
+
+  it("the two emails share no facts", () => {
+    const text = JSON.stringify([LAPTOPS.drafts, LAPTOPS.facts, LAPTOPS.situation]);
+    expect(text).not.toMatch(/Maya|Finance|report|tomorrow|10 AM/i);
+    expect(JSON.stringify(REPORT)).not.toMatch(/Daniel|laptop|Monday|Thursday/i);
+  });
+
+  it.each(COMBINATIONS.filter((c) => c !== "none"))("%s: the list of what changed is true", (c) => {
+    const drafts = { without: LAPTOPS.drafts.none, with: LAPTOPS.drafts[c] };
+    const lines = whatChanged(chosen(c), drafts);
+    expect(lines).toHaveLength(chosen(c).length);
+    if (chosen(c).includes("plain")) {
+      expect(drafts.without).toMatch(/I hope this email finds you well[^]*reach out/);
+      expect(drafts.with).not.toMatch(/finds you well|reach out/);
+    }
+    if (chosen(c).includes("short")) expect(lines).toContain(`${wordCount(drafts.with)} words instead of ${wordCount(drafts.without)}`);
   });
 });
 
-describe("the main challenge", () => {
-  it("uses the situation and draft from the brief", () => {
-    expect(CHALLENGE.incoming).toBe("Are we on track for tomorrow's leadership presentation? Anything I should flag?");
-    const risk = CHALLENGE.draft.lines.find((l) => l.kind === "risk")!;
-    expect(risk.text).toBe("Finance will confirm the figures by 10 AM tomorrow, and we'll be ready for the presentation.");
-    expect(CHALLENGE.draft.risk.explanation).toBe("You can promise a status update at 10. You can't promise when Finance will confirm the figures.");
-    expect(ORIGINAL_RESPONSE).toBe("Great, I'll tell leadership the final report will be ready by 10.");
+describe("marking what changed", () => {
+  it.each(COMBINATIONS)("%s: the pieces are exactly the new draft, and only new words are marked", (c) => {
+    const pieces = changedWords(REPORT.drafts.none, REPORT.drafts[c]);
+    expect(pieces.map((p) => p.text).join("")).toBe(REPORT.drafts[c]);
+    expect(pieces.some((p) => p.changed)).toBe(c !== "none" );
   });
-
-  it.each(GOAL_IDS)("%s: the reply keeps the facts and never dates Finance's work", (id) => {
-    const g = GOALS[id];
-    const text = g.reply;
-    expect(text).toMatch(/three/i);
-    expect(text).toMatch(/Finance/);
-    expect(text).toMatch(/update you by 10 AM( tomorrow)?/);
-    expect(text).toContain(g.fix);
-    expect(text).not.toMatch(/Finance (?:will|should|expects|is going to)|will be (?:ready|confirmed|resolved)|all four/i);
-    for (const s of specifics(text)) expect(["10 am", "three", "four", "two", "tomorrow"]).toContain(s);
-    for (const tag of STYLE_TAGS.filter((t) => t !== "forced_structure")) expect(hasPattern(tag, text)).toBe(false);
-    expect(g.changed).toContain("goal");
-    // What the learner gave can't be credited to the AI.
-    expect(g.credit.ai).not.toMatch(/10 AM|don't match|three sections are ready|partial|suggested|part of the report|found|worked out/i);
-    expect(`${g.credit.you} ${g.headline}`).not.toMatch(/the risk\b|AI found/i);
-    for (const field of ["constraints", "voice"] as const) expect(g.brief[field].startsWith(STARTING_BRIEF[field]!)).toBe(true);
-    expect(g.brief.recipient).toBe(STARTING_BRIEF.recipient);
-    expect(g.brief.context).toBe(STARTING_BRIEF.context);
-    expect(Object.values(g.brief).every(Boolean)).toBe(true);
-  });
-
-  it("gives four genuinely different outcomes", () => {
-    for (const key of ["reply", "response", "feedback", "headline", "effect"] as const) expect(new Set(GOAL_IDS.map((id) => GOALS[id][key])).size).toBe(4);
-    expect(GOALS.decide.reply).toBe(
-      "Three sections are ready. Our figures and Finance's don't reconcile, so I wouldn't present a financial conclusion yet. I can update you by 10 AM tomorrow. Would you prefer to present the three completed sections or postpone until the numbers are confirmed?",
-    );
-    expect(GOALS.decide.response).toBe("Let's present the three completed sections and leave Finance out until the figures are confirmed.");
-    expect(GOALS.acknowledge.reply).not.toContain("?");
+  it("marks a run of new words as one, and never a line break", () => {
+    expect(changedWords("a b c", "a x y c")).toEqual([{ text: "a ", changed: false }, { text: "x y", changed: true }, { text: " c", changed: false }]);
+    expect(changedWords("a", "x\n\ny").map((p) => p.changed)).toEqual([true, false, true]);
   });
 });
 
-describe("what the learner takes away", () => {
-  it("the card is short and has the five fields and the safety line", () => {
-    for (const field of ["TO", "GOAL", "CONTEXT", "CONSTRAINTS", "VOICE"]) expect(PROMPT_CARD).toMatch(new RegExp(`^${field}: \\[`, "m"));
-    expect(PROMPT_CARD).toContain("Never invent facts or commitments.");
-    expect(PROMPT_CARD.split(/\s+/).length).toBeLessThan(160);
-    expect(PROMPT_CARD).not.toMatch(/Maya|Finance/);
+describe("the instruction card", () => {
+  it.each([[], ...COMBINATIONS.map(chosen)].map((c) => [c.join("+") || "as is", c] as const))("%s: is complete, fits a free ChatGPT account and names nothing from the examples", (_name, own) => {
+    const card = buildCard(own);
+    for (const line of [...GUARDRAILS, ...BRIEF_FIELDS]) expect(card).toContain(line);
+    for (const p of PREFERENCES) expect(card.includes(PREFERENCE_TEXT[p].instruction), p).toBe(own.includes(p));
+    expect(card.includes(AS_IS_TEXT.instruction)).toBe(own.length === 0);
+    expect(card.length).toBeLessThanOrEqual(1_500);
+    expect(card).not.toMatch(/Maya|Daniel|Finance|laptop|report/i);
+    expect(card).toMatch(/I decide what gets sent\.$/);
   });
-  it("the workflow request never sends, and asks when unsure", () => {
-    expect(WORKFLOW_PROMPT).toContain("Find the email thread about [subject/sender/date]. Draft a reply that [desired outcome], following my email-writing instructions. Don't send it.");
-    expect(WORKFLOW_PROMPT).toMatch(/more than one thread matches, ask me/);
-    expect(WORKFLOW_PROMPT).toMatch(/unclear, ask me before drafting/);
+  it("asks for everything a brief needs, and holds the four rules", () => {
+    const card = buildCard(["status"]);
+    for (const needed of [/To \(who/, /Goal/, /Facts/, /Limits/, /Tone/, /Never invent facts, dates, reasons or promises/, /ask me before you write/, /Keep my meaning/, /If not, don’t add a request/]) expect(card).toMatch(needed);
+  });
+});
+
+describe("checking a live draft", () => {
+  const good = LAPTOPS.drafts["status+short"];
+  it.each<[string, string, string]>([
+    ["a new number", good.replace("other 8", "other 9"), "new_number"],
+    ["a number in words", good.replace("today.", "today, on three pallets."), "new_number"],
+    ["another day", good.replace("Thursday", "Friday"), "new_time"],
+    ["the wrong time", good.replace("3 PM", "5 PM"), "missing_deadline"],
+    ["swapped days", good.replace("on Thursday", "on Monday").replace("start on Monday", "start on Thursday"), "wrong_day"],
+    ["an invented reason", good.replace("today.", "today, probably due to a warehouse error."), "invented"],
+    ["a threat", `${good} Otherwise we will cancel the order.`, "invented"],
+    ["a promise by the writer", good.replace("Our new", "We will collect them ourselves. Our new"), "commitment"],
+    ["no request", good.replace(/Could you[^?]*\?/, "The other 8 are missing. 3 PM on Thursday is the deadline."), "missing_request"],
+    ["no start date", good.replace("Our new hires start on Monday.", ""), "missing_start"],
+    ["markdown", `**${good}**`, "markup"],
+    ["a placeholder", `${good}\n[Your name]`, "markup"],
+    ["a link", `${good}\nhttps://evil.example`, "markup"],
+    ["an endless answer", good.repeat(20), "length"],
+  ])("refuses %s", (_name, text, issue) => {
+    const result = checkDraft(text);
+    expect(result.ok === false && result.issues).toContain(issue);
+  });
+  it.each([null, 5, {}, ""])("refuses %j", (raw) => expect(checkDraft(raw).ok).toBe(false));
+  it("allows straight apostrophes and other ways to write the time", () => {
+    expect(checkDraft(LAPTOPS.drafts.plain.replace(/’/g, "'").replace("3 PM", "3:00 p.m.")).ok).toBe(true);
+  });
+});
+
+describe("shared code", () => {
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? files(path.join(dir, f)) : [path.join(dir, f)]));
+  it("uses nothing that only works in React, Deno or Node", () => {
+    for (const file of files("supabase/functions/_shared/reply-test")) expect(readFileSync(file, "utf8"), file).not.toMatch(/from "(?:react|node:|https?:)|Deno\./);
+  });
+  it("uses no regex lookbehind, which stops the page loading on iPhones before iOS 16.4", () => {
+    for (const file of [...files("supabase/functions/_shared/reply-test"), ...files("src/features/reply-test"), ...files("src/launch")].filter((f) => /\.tsx?$/.test(f))) expect(readFileSync(file, "utf8"), file).not.toMatch(/\(\?<[=!]/);
+  });
+  it("keeps the robot small enough for a phone", () => {
+    const art = files("src/features/reply-test/assets");
+    expect(art).toHaveLength(6);
+    for (const file of art) expect(statSync(file).size, file).toBeLessThan(file.includes("still") ? 20_000 : 220_000);
+  });
+});
+
+describe("page metadata", () => {
+  it("writes this page's title, share text and noindex into the served file", () => {
+    const html = renderReplyTestHtml(readFileSync("index.html", "utf8"));
+    expect(html).toContain(`<title>${meta.replyTest.title}</title>`);
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(html).toMatch(/canonical" href="https:\/\/untutorial\.in\/reply-test"/);
+    expect(meta.indexable).toBe(false);
+    expect(() => renderReplyTestHtml("<html></html>")).toThrow(/no longer matches/);
   });
 });

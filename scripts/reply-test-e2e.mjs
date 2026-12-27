@@ -1,4 +1,4 @@
-// Browser acceptance run for /reply-test with no AI set up. Needs a running site:
+// Browser acceptance run for /reply-test with no live AI set up. Needs a running site:
 //   npm run build && npx vite preview --port 4173
 //   BASE_URL=http://localhost:4173 node scripts/reply-test-e2e.mjs
 // Playwright is not a project dependency: use a global install, or `npx playwright install chromium`.
@@ -12,7 +12,10 @@ const SHOTS = process.env.SHOT_DIR;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 const WIDTHS = [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]];
-const GOALS = ['Acknowledge the progress', 'Decide: present the finished sections', 'Tell me more before we decide', 'I’m not sure'];
+const LABELS = { status: 'Lead with the actual status', short: 'Make it shorter', plain: 'Sound less corporate', formal: 'Keep it professional' };
+const AS_IS = 'I’m happy with this version';
+const KEYS = Object.keys(LABELS);
+const COMBINATIONS = [[], ...KEYS.map((k) => [k]), ...KEYS.flatMap((a, i) => KEYS.slice(i + 1).map((b) => [a, b]))];
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok });
@@ -33,12 +36,10 @@ async function open({ width = 390, height = 844, scale = 1, ...options } = {}) {
   return { context, page, problems, requests };
 }
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' });
-const line = (page, name) => page.getByTestId('draft').getByRole('button', { name });
-const RISK = /Finance will confirm/;
 const title = (page, name) => page.getByRole('heading', { level: 1, name, exact: true });
 const TITLES = {
-  spot: 'Would you send this email?', brief: 'What do you actually need from your manager?', card: 'Your email prompt',
-  style: 'Train your AI Intern', check: 'Would you send this one?', setup: 'Use it on your real email',
+  meet: 'Meet your AI intern', feedback: 'What would you change before sending this?', payoff: 'Your intern remembered',
+  kept: 'What one instruction can do', card: 'Take your intern with you',
 };
 const at = (page, name) => title(page, TITLES[name]).waitFor().then(() => true, () => false);
 const shot = async (page, name) => {
@@ -59,24 +60,29 @@ async function layout(page, label) {
   if (issue) check(`${label} layout`, false, issue);
   return !issue;
 }
-/** The challenge, from its first screen to the prompt. */
-async function finish(page, { goal = 1, look = async () => {} } = {}) {
-  await look('1-email');
-  await line(page, RISK).click();
-  await page.getByTestId('feedback').waitFor();
-  if (await page.getByTestId('draft').evaluate((el) => el.scrollWidth > el.clientWidth + 1)) check('the explained draft is cut off', false);
-  await look('2-revealed');
-  await button(page, 'Fix the brief').click();
-  await at(page, 'brief');
-  await page.getByRole('radio').nth(goal).check();
-  await look('3-brief');
-  await button(page, 'See what changes').click();
-  const reply = await page.getByTestId('improved-reply').innerText();
-  await look('4-result');
-  await button(page, 'Take the prompt').click();
+/** The whole flow, by taps only. Returns the drafts that were on screen. */
+async function finish(page, { picks = ['status', 'short'], look = async () => {} } = {}) {
+  await at(page, 'meet');
+  await look('1-meet');
+  const first = await page.getByTestId('draft').innerText();
+  await button(page, 'Give your intern feedback').click();
+  await at(page, 'feedback');
+  await look('2-ask');
+  for (const p of picks) await button(page, LABELS[p]).click();
+  if (!picks.length) await button(page, AS_IS).click();
+  const rewrite = await page.getByTestId('draft').innerText();
+  await look('3-feedback');
+  await button(page, 'Give it a new email').click();
+  await at(page, picks.length ? 'payoff' : 'kept');
+  const mine = await page.getByTestId('draft-with').innerText();
+  const usual = await page.getByTestId('draft-without').innerText();
+  await look('4-payoff');
+  await page.getByRole('group', { name: 'Which would you send?' }).getByRole('button').nth(1).click();
+  await look('5-voted');
+  await button(page, 'Get my instructions').click();
   await at(page, 'card');
-  await look('5-prompt');
-  return reply;
+  await look('6-card');
+  return { first, rewrite, mine, usual, card: await page.getByTestId('card').innerText() };
 }
 
 const sections = [];
@@ -91,31 +97,9 @@ for (const [width, height] of WIDTHS) section(`width ${width}`, async () => {
     await shot(page, `${label}-${name}`);
   };
   await page.goto(`${BASE}/reply-test`);
-  check(`${label}: opens on the email itself`, await at(page, 'spot') && await line(page, RISK).isVisible());
-  // Unmarked: no line looks different and no explanation is on the page.
-  const before = await page.evaluate(() => ({
-    looks: new Set([...document.querySelectorAll('[data-testid=draft] button')].map((b) => { const c = getComputedStyle(b); return [c.color, c.backgroundColor, c.fontWeight, c.borderLeft].join(); })).size,
-    hints: /can't promise|Not X, but Y|Rule of three|Grand finale|pile-up/.test(document.body.innerText),
-  }));
-  check(`${label}: the draft carries no marks or hints`, before.looks === 1 && !before.hints, JSON.stringify(before));
   await finish(page, { look });
-  await button(page, /Train your AI Intern/).click();
-  await at(page, 'style');
-  await page.getByText('Add your own rules or writing').click();
-  await look('6-style');
-  await button(page, 'Back').click();
-  await at(page, 'card');
-  await button(page, /Try one more/).click();
-  await at(page, 'check');
-  await look('7-check');
-  await button(page, 'Skip').click();
-  await page.getByTestId('better-reply').waitFor();
-  await look('8-check-revealed');
-  await button(page, 'Back to my prompt').click();
-  await at(page, 'card');
-  await button(page, /Use it on your real email/).click();
-  await at(page, 'setup');
-  await look('9-setup');
+  for (const summary of await page.locator('summary').all()) await summary.click();
+  await look('7-guides');
   check(`${label}: every screen fits, with targets of 44 px or more`, fine);
   check(`${label}: no console errors`, problems.length === 0, problems.join(' | '));
   const origin = new URL(BASE).origin;
@@ -124,23 +108,46 @@ for (const [width, height] of WIDTHS) section(`width ${width}`, async () => {
   await context.close();
 });
 
-section('every goal', async () => {
+section('every set of choices', async () => {
   const { context, page } = await open();
-  await page.goto(`${BASE}/reply-test`);
-  await line(page, /Three of the four/).click();
-  await button(page, 'Fix the brief').click();
-  const seen = new Set();
-  let safe = true;
-  for (let i = 0; i < GOALS.length; i++) {
-    await page.getByRole('radio').nth(i).check();
-    await button(page, 'See what changes').click();
-    const reply = await page.getByTestId('improved-reply').innerText();
-    seen.add(reply);
-    safe = safe && /10 AM/.test(reply) && !/Finance will|will be ready/.test(reply) && !/You caught/.test(await page.locator('main').innerText());
-    await button(page, 'Back').click();
-    await at(page, 'brief');
+  const rewrites = new Set();
+  const seconds = new Set();
+  const cards = new Set();
+  let facts = true;
+  let saved = true;
+  for (const picks of COMBINATIONS) {
+    await page.goto(`${BASE}/survey`);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(`${BASE}/reply-test`);
+    const { first, rewrite, mine, usual, card } = await finish(page, { picks });
+    rewrites.add(rewrite);
+    seconds.add(mine);
+    cards.add(card);
+    for (const text of [first, rewrite]) facts = facts && /three/i.test(text) && /Finance numbers/.test(text) && /10 AM tomorrow/.test(text) && !/Finance (?:will|expects)/.test(text);
+    for (const text of [mine, usual]) facts = facts && ['20', '12', '8', 'Monday', '3 PM on Thursday'].every((f) => text.includes(f)) && !/Maya|Finance/.test(text);
+    saved = saved && /RULES FOR EVERY EMAIL/.test(card) && /Never invent facts/.test(card) && /Goal \(/.test(card) && !/Maya|Daniel/.test(card);
   }
-  check('four goals give four replies, none promising for Finance, none crediting a catch', seen.size === 4 && safe);
+  check('11 sets of choices give 11 different first emails', rewrites.size === 11, String(rewrites.size));
+  // Keeping the draft shows, and here votes for, the status example.
+  check('and 10 different second emails and cards', seconds.size === 10 && cards.size === 10, `${seconds.size} ${cards.size}`);
+  check('every draft on screen keeps its facts', facts);
+  check('every card has the rules and the brief, and nothing from the examples', saved);
+  await context.close();
+});
+
+section('choosing', async () => {
+  const { context, page } = await open({ width: 375, height: 667 });
+  await page.goto(`${BASE}/reply-test`);
+  await button(page, 'Give your intern feedback').click();
+  await button(page, LABELS.status).click();
+  const changed = page.locator('[data-testid=draft] mark').first();
+  const box = await changed.boundingBox();
+  const bar = await page.evaluate(() => [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).position === 'sticky').getBoundingClientRect().top);
+  check('on a small phone, the change is on screen right after the tap', !!box && box.y + box.height <= bar, `${box?.y} of ${bar}`);
+  await button(page, LABELS.short).click();
+  const two = await page.getByTestId('draft').innerText();
+  await button(page, LABELS.plain).click();
+  check('a third choice changes nothing and says why', (await page.getByTestId('draft').innerText()) === two && (await page.getByText('Two notes is my limit').isVisible()));
   await context.close();
 });
 
@@ -148,47 +155,41 @@ section('refresh and history', async () => {
   const { context, page } = await open();
   await page.goto(`${BASE}/survey`);
   await page.goto(`${BASE}/reply-test`);
-  await finish(page);
-  await button(page, /Train your AI Intern/).click();
-  await at(page, 'style');
+  const { mine } = await finish(page);
   await page.reload();
-  check('refresh keeps the same optional screen', await at(page, 'style'));
+  check('refresh keeps the card', await at(page, 'card'));
   await page.goBack();
-  check('browser Back from an extra returns to the prompt', await at(page, 'card'));
-  await button(page, /Try one more/).click();
-  await at(page, 'check');
-  await button(page, 'Skip').click();
-  await button(page, 'Back to my prompt').click();
-  await at(page, 'card');
+  const payoff = (await at(page, 'payoff')) && (await page.getByTestId('draft-with').innerText()) === mine;
+  await page.reload();
+  const again = await at(page, 'payoff');
   await page.goBack();
-  const result = await page.getByTestId('improved-reply').waitFor().then(() => true, () => false);
+  const feedback = (await at(page, 'feedback')) && (await button(page, LABELS.short).getAttribute('aria-pressed')) === 'true';
   await page.goBack();
-  const brief = (await at(page, 'brief')) && (await page.getByRole('radio').nth(1).isChecked());
-  await page.goBack();
-  const email = (await at(page, 'spot')) && (await page.getByTestId('feedback').isVisible());
-  check('then one step at a time: result, brief with the choice kept, email with the answer kept', result && brief && email, `${result} ${brief} ${email}`);
+  const meet = await at(page, 'meet');
+  check('Back goes one step at a time and keeps the choices', payoff && again && feedback && meet, `${payoff} ${again} ${feedback} ${meet}`);
   await page.goForward();
   await page.goForward();
-  check('browser Forward returns to the result', await page.getByTestId('improved-reply').waitFor().then(() => true, () => false));
-  await page.evaluate(() => window.scrollTo(0, 500));
+  check('Forward returns to the second email', await at(page, 'payoff'));
+  // Changing the feedback changes everything after it.
+  await page.goBack();
+  await button(page, LABELS.short).click();
+  await button(page, 'Give it a new email').click();
+  await at(page, 'payoff');
+  check('changing the feedback changes the second email', (await page.getByTestId('draft-with').innerText()) !== mine);
+  await page.goBack();
+  await at(page, 'feedback');
+  await button(page, LABELS.status).click();
+  await page.goForward();
+  await page.waitForTimeout(300);
+  check('Forward with no feedback left stays on the question', await title(page, TITLES.feedback).isVisible());
+  await page.evaluate(() => window.scrollTo(0, 300));
   await button(page, 'Start over').click();
-  await at(page, 'spot');
-  const clean = !(await page.getByTestId('feedback').count());
+  await at(page, 'meet');
   await page.waitForTimeout(400);
   const top = await page.evaluate(() => [scrollY, document.activeElement?.hasAttribute('data-screen-heading')]);
-  check('Start over shows the email from its top, with focus on the heading', top[0] === 0 && top[1], String(top));
+  check('Start over returns to the top, with focus on the heading', top[0] === 0 && top[1], String(top));
   await page.goBack();
-  check('after Start over, one Back press leaves the page', clean && page.url().endsWith('/survey'), page.url());
-
-  await page.goto(`${BASE}/reply-test`);
-  await at(page, 'spot');
-  await button(page, /Just want the prompt/).click();
-  await at(page, 'card');
-  await page.goBack();
-  check('the way to the prompt is still on the page after going Back', await button(page, /Just want the prompt/).isVisible());
-  check('Back from a skipped-to prompt returns to the unanswered email', (await at(page, 'spot')) && (await line(page, RISK).isVisible()));
-  await page.goForward();
-  check('and Forward returns to the prompt', await at(page, 'card'));
+  check('after Start over, one Back press leaves the page', page.url().endsWith('/survey'), page.url());
   await context.close();
 });
 
@@ -196,38 +197,32 @@ section('instant Back', async () => {
   const { context, page } = await open();
   // Back at the very moment the new step appears, before the browser has even painted it.
   await page.goto(`${BASE}/reply-test`);
-  await line(page, RISK).click();
-  await button(page, 'Fix the brief').click();
-  await page.getByRole('radio').first().check();
-  const pressBackOn = (selector) => page.evaluate((target) => {
-    window.pressedBack = false;
+  await button(page, 'Give your intern feedback').click();
+  await button(page, LABELS.plain).click();
+  await page.evaluate(() => {
     const watcher = new MutationObserver(() => {
-      if (!document.querySelector(target)) return;
+      if (!document.querySelector('[data-testid="draft-with"]')) return;
       watcher.disconnect();
       window.pressedBack = true;
       history.back();
     });
     watcher.observe(document.body, { childList: true, subtree: true });
-  }, selector);
-  await pressBackOn('[data-testid="improved-reply"]');
-  await button(page, 'See what changes').click();
+  });
+  await button(page, 'Give it a new email').click();
   await page.waitForFunction(() => window.pressedBack);
   await page.waitForTimeout(500);
-  check('Back at the instant a step appears still moves one step', await title(page, TITLES.brief).isVisible());
-  await button(page, 'See what changes').click();
-  await button(page, 'Take the prompt').click();
-  await at(page, 'card');
-  await page.waitForTimeout(500);
-  await pressBackOn('[data-testid="sample-reply"]');
-  await button(page, /Train your AI Intern/).click();
-  await page.waitForFunction(() => window.pressedBack);
-  await page.waitForTimeout(500);
-  check('the same on an optional screen', await title(page, TITLES.card).isVisible());
+  check('Back at the instant a step appears still moves one step', await title(page, TITLES.feedback).isVisible());
+  // Then as fast as a thumb can go, in both directions.
+  for (let i = 0; i < 4; i++) {
+    await button(page, 'Give it a new email').click();
+    await page.goBack();
+  }
+  check('rapid Next and Back never lose the place', (await at(page, 'feedback')) && (await button(page, LABELS.plain).getAttribute('aria-pressed')) === 'true');
   await context.close();
 });
 
 section('double tap', async () => {
-  // Two taps in the same spot must never answer or skip something on the next screen.
+  // Two taps in the same spot must never choose or skip something on the next screen.
   for (const [width, height] of [[390, 844], [667, 375], [844, 390]]) {
     const { context, page } = await open({ width, height, hasTouch: true, isMobile: true });
     const twice = async (target) => {
@@ -240,68 +235,81 @@ section('double tap', async () => {
       await page.waitForTimeout(500);
     };
     await page.goto(`${BASE}/reply-test`);
-    await at(page, 'spot');
+    await at(page, 'meet');
     const seen = [];
-    await twice(button(page, 'Skip'));
-    seen.push(await title(page, TITLES.spot).isVisible());
-    await twice(button(page, 'Fix the brief'));
-    seen.push((await title(page, TITLES.brief).isVisible()) && (await page.getByRole('radio', { checked: true }).count()) === 0);
-    await page.getByRole('radio').first().check();
-    await twice(button(page, 'See what changes'));
-    seen.push(await page.getByTestId('improved-reply').isVisible());
-    await twice(button(page, 'Take the prompt'));
-    seen.push((await title(page, TITLES.card).isVisible()) && (await button(page, 'Copy the prompt').isVisible()));
-    await twice(button(page, /Try one more/));
-    seen.push((await title(page, TITLES.check).isVisible()) && !(await page.getByTestId('feedback').count()));
-    check(`${width}x${height}: a double tap never answers or skips anything`, seen.every(Boolean), seen.join(' '));
+    await twice(button(page, 'Give your intern feedback'));
+    seen.push((await title(page, TITLES.feedback).isVisible()) && (await page.locator('[aria-pressed=true]').count()) === 0);
+    await button(page, LABELS.plain).click();
+    await twice(button(page, 'Give it a new email'));
+    seen.push((await title(page, TITLES.payoff).isVisible()) && (await page.getByText('Which would you send?').isVisible()));
+    await twice(button(page, 'Without it'));
+    seen.push((await title(page, TITLES.payoff).isVisible()) && (await button(page, 'Get my instructions').isVisible()));
+    await twice(button(page, 'Get my instructions'));
+    seen.push((await title(page, TITLES.card).isVisible()) && (await button(page, 'Copy my instructions').isVisible()));
+    check(`${width}x${height}: a double tap never chooses or skips anything`, seen.every(Boolean), seen.join(' '));
     await context.close();
   }
 });
 
-section('enlarged text, landscape and high contrast', async () => {
+section('enlarged text and high contrast', async () => {
   for (const width of [320, 390]) {
     const { context, page } = await open({ width, height: 844 });
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
     await page.goto(`${BASE}/reply-test`);
-    await at(page, 'spot');
     let fine = true;
-    const look = async (name) => { fine = (await layout(page, `200% ${name} ${width}`)) && fine; };
-    await finish(page, { look });
-    for (const [name, screen] of [[/Train your AI Intern/, 'style'], [/Try one more/, 'check'], [/Use it on your real email/, 'setup']]) {
-      await button(page, name).click();
-      await at(page, screen);
-      await look(screen);
-      await button(page, 'Back').click();
-      await at(page, 'card');
-    }
+    await finish(page, { look: async (name) => { fine = (await layout(page, `200% ${name} ${width}`)) && fine; await shot(page, `200-${width}-${name}`); } });
     check(`text at 200% fits a ${width}px phone`, fine);
     await context.close();
   }
-  const contrast = await open({ forcedColors: 'active' });
-  await contrast.page.goto(`${BASE}/reply-test`);
-  await line(contrast.page, RISK).click();
-  await button(contrast.page, 'Fix the brief').click();
-  await contrast.page.getByRole('radio').first().check();
-  const [fill, back] = await contrast.page.locator('label:has(input:checked) span span').first().evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(document.body).backgroundColor]);
-  check('high contrast mode shows which option is selected', fill !== back && fill !== 'rgba(0, 0, 0, 0)', `${fill} on ${back}`);
-  await contrast.context.close();
+  const { context, page } = await open({ forcedColors: 'active' });
+  await page.goto(`${BASE}/reply-test`);
+  await button(page, 'Give your intern feedback').click();
+  await button(page, LABELS.short).click();
+  const fill = (name) => button(page, name).locator('span').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  check('high contrast mode shows which choice is on', (await fill(LABELS.short)) !== (await fill(LABELS.plain)));
+  await context.close();
+});
+
+section('motion', async () => {
+  for (const reducedMotion of ['reduce', 'no-preference']) {
+    const { context, page } = await open({ reducedMotion });
+    await page.goto(`${BASE}/reply-test`);
+    const still = [];
+    let animations = 0;
+    const look = async () => {
+      still.push(/still/.test(await page.locator('picture img').evaluate((el) => el.currentSrc)));
+      animations += await page.evaluate(() => document.getAnimations().filter((a) => /^(intern|draft)-/.test(a.animationName ?? '')).length);
+    };
+    await finish(page, { look });
+    if (reducedMotion === 'reduce') check('reduced motion: every robot is a still picture and nothing moves', still.every(Boolean) && animations === 0, `${still} ${animations}`);
+    else check('otherwise the robot moves', !still.some(Boolean) && animations > 0, `${still} ${animations}`);
+    check(`${reducedMotion}: no video, sound or player`, (await page.locator('video, audio').count()) === 0);
+    await context.close();
+  }
+  // Pictures that never arrive must not hold anything up.
+  const { context, page } = await open();
+  await page.route(/\.webp$/, () => undefined);
+  await page.goto(`${BASE}/reply-test`, { waitUntil: 'domcontentloaded' });
+  const started = Date.now();
+  const { card } = await finish(page);
+  check('the exercise works at full speed while the robot pictures are still loading', /RULES/.test(card) && Date.now() - started < 6_000, `${Date.now() - started} ms`);
+  await context.close();
 });
 
 section('keyboard', async () => {
-  // Keyboard only: Tab to controls, Space on radios, Enter on buttons.
+  // Keyboard only: Tab to controls, Space or Enter to press them.
   const { context, page } = await open({ width: 320, height: 568, reducedMotion: 'reduce' });
   await page.goto(`${BASE}/reply-test`);
-  await at(page, 'spot');
+  await at(page, 'meet');
   const hidden = [];
   const tabTo = async (match) => {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 40; i++) {
       await page.keyboard.press('Tab');
       const { found, issue } = await page.evaluate((m) => {
         const el = document.activeElement;
         const bar = [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).position === 'sticky');
-        const inPage = el !== document.body && bar && !bar.contains(el);
-        const behind = inPage && el.getBoundingClientRect().height < 300 && el.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1;
-        return { found: el.getAttribute('name') === m || (el.textContent ?? '').trim().includes(m) && el.matches('button, a, summary'), issue: behind ? (el.textContent ?? '').trim().slice(0, 30) : '' };
+        const behind = el !== document.body && bar && !bar.contains(el) && el.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1;
+        return { found: (el.textContent ?? '').trim().includes(m) && el.matches('button, a, summary'), issue: behind ? (el.textContent ?? '').trim().slice(0, 30) : '' };
       }, match);
       if (issue) hidden.push(issue);
       if (found) return true;
@@ -309,61 +317,35 @@ section('keyboard', async () => {
     return false;
   };
   const onHeading = () => page.evaluate(() => document.activeElement?.hasAttribute('data-screen-heading'));
-  let ok = await tabTo('Finance will confirm');
+  const steps = [];
+  steps.push(await tabTo('Give your intern feedback'));
   await page.keyboard.press('Enter');
-  await page.getByTestId('feedback').waitFor();
-  ok = ok && (await page.evaluate(() => !!document.activeElement?.querySelector('[data-testid=feedback]')));
-  ok = (await tabTo('Fix the brief')) && ok;
+  steps.push((await at(page, 'feedback')) && (await onHeading()) && (await tabTo(LABELS.short)));
+  await page.keyboard.press('Space');
+  steps.push((await button(page, LABELS.short).getAttribute('aria-pressed')) === 'true' && (await tabTo(AS_IS)) && (await tabTo('Give it a new email')));
   await page.keyboard.press('Enter');
-  ok = (await at(page, 'brief')) && (await onHeading()) && ok;
-  ok = (await tabTo('goal')) && ok;
-  await page.keyboard.press('ArrowDown');
-  ok = (await tabTo('See what changes')) && ok;
+  steps.push((await at(page, 'payoff')) && (await onHeading()) && (await tabTo('With feedback')));
   await page.keyboard.press('Enter');
-  await page.getByTestId('improved-reply').waitFor();
-  ok = (await onHeading()) && (await tabTo('Take the prompt')) && ok;
+  await button(page, 'Get my instructions').waitFor();
+  await page.waitForTimeout(100);
+  // The vote buttons are gone, so focus must have moved somewhere useful.
+  steps.push((await page.evaluate(() => document.activeElement !== document.body)) && (await tabTo('Get my instructions')));
   await page.keyboard.press('Enter');
-  ok = (await at(page, 'card')) && (await onHeading()) && (await tabTo('Copy the prompt')) && ok;
-  check('keyboard only, at 320 px: email to prompt, with focus on each new heading', ok);
+  steps.push((await at(page, 'card')) && (await onHeading()) && (await tabTo('Save it in Claude')) && (await tabTo('Copy my instructions')));
+  check('keyboard only, at 320 px: start to copied card, with focus on each new heading', steps.every(Boolean), steps.join(' '));
   check('keyboard focus is never behind the action bar', hidden.length === 0, hidden.join(' | '));
-  await button(page, /Try one more/).click();
-  await at(page, 'check');
-  await button(page, 'Skip').click();
-  await page.getByLabel('Try a different job').focus();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  const kept = (await page.getByLabel('Try a different job').inputValue()) === 'ops-stock' && (await page.getByTestId('better-reply').isVisible());
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await page.getByText('Dana, your operations manager').waitFor();
-  check('the job list can be browsed by keyboard before choosing', kept && !(await page.getByTestId('feedback').count()));
   await context.close();
 });
 
 section('copying', async () => {
   const { context, page } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
-  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await page.goto(`${BASE}/reply-test`);
-  await finish(page);
-  await page.getByLabel('Edit it if you like').press('Control+End');
-  await page.keyboard.type(' EDITED');
-  await button(page, 'Copy the prompt').click();
-  await button(page, 'Copied').waitFor();
-  const prompt = await clipboard();
-  check('copies the prompt, edits included', prompt.startsWith('Help me write an email.') && prompt.endsWith(' EDITED'));
-  await button(page, /Train your AI Intern/).click();
-  await page.getByRole('radio', { name: 'Formal' }).check();
+  await finish(page, { picks: ['plain', 'formal'] });
   await button(page, 'Copy my instructions').click();
   await button(page, 'Copied').waitFor();
-  const mine = await clipboard();
-  check('copies personal instructions that hold no fictional facts', /^When I ask you to draft an email/.test(mine) && /formal/i.test(mine) && !/Maya|Finance/.test(mine) && mine.length <= 1500);
-  await button(page, 'Back').click();
-  await button(page, /Use it on your real email/).click();
-  await button(page, 'Copy my standing instructions').click();
-  await button(page, 'Copied').waitFor();
-  check('the setup guide copies the same instructions', (await clipboard()) === mine);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  check('copies the whole card with one tap', copied.startsWith('You help me write work emails.') && copied.endsWith('I decide what gets sent.') && /plain, everyday words/.test(copied) && /professional tone/.test(copied) && copied.length <= 1500, copied);
   await context.close();
-
   for (const [name, legacy] of [['older copy command', true], ['nothing', false]]) {
     const blocked = await open();
     await blocked.page.addInitScript((works) => {
@@ -371,75 +353,42 @@ section('copying', async () => {
       if (!works) document.execCommand = () => false;
     }, legacy);
     await blocked.page.goto(`${BASE}/reply-test`);
-    await finish(blocked.page);
-    await button(blocked.page, 'Copy the prompt').click();
+    await finish(blocked.page, { picks: ['plain', 'formal'] });
+    await button(blocked.page, 'Copy my instructions').click();
     if (legacy) {
       check(`clipboard blocked, ${name} works: still copies`, await button(blocked.page, 'Copied').waitFor().then(() => true, () => false));
     } else {
       await blocked.page.getByText('Your browser blocked copying').waitFor();
-      const selected = await blocked.page.evaluate(() => { const b = document.activeElement; return b.value?.slice(b.selectionStart, b.selectionEnd); });
-      check('clipboard blocked entirely: selects the prompt and says so', !!selected?.startsWith('Help me write an email.') && selected.length > 500);
-      await button(blocked.page, /Use it on your real email/).click();
-      await button(blocked.page, 'Copy the starter instructions').click();
-      await blocked.page.getByText('Your browser blocked copying').waitFor();
-      const shown = await blocked.page.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return [String(getSelection()).slice(0, 14), r.width, r.height]; });
-      const note = await blocked.page.getByText('Your browser blocked copying').boundingBox();
-      const screenHeight = blocked.page.viewportSize().height;
-      check('clipboard blocked entirely: the message about it is on screen', note.y > 0 && note.y + note.height < screenHeight - 60, `${note.y} of ${screenHeight}`);
-      check('clipboard blocked entirely: the setup guide opens the text it selects', shown[0] === 'When I ask you' && shown[1] > 200 && shown[2] > 200, String(shown));
+      const selected = await blocked.page.evaluate(() => String(getSelection()).replace(/\n+/g, '\n').trim());
+      check('clipboard blocked entirely: selects the whole card, line by line, and says so', selected === copied.replace(/\n+/g, '\n').trim(), selected);
     }
     await blocked.context.close();
   }
 });
 
-section('text boxes keep their place', async () => {
-  const { context, page } = await open({ hasTouch: true, isMobile: true });
-  await page.goto(`${BASE}/reply-test`);
-  await finish(page);
-  await page.waitForTimeout(500);
-  const moves = [];
-  const y = () => page.evaluate(() => Math.round(scrollY));
-  await page.touchscreen.tap(195, 500);
-  await page.waitForTimeout(150);
-  moves.push(await y());
-  await button(page, /Train your AI Intern/).click();
-  await at(page, 'style');
-  await page.waitForTimeout(500);
-  await page.evaluate(() => { const b = document.querySelector('#instructions').getBoundingClientRect(); window.scrollTo(0, b.top + scrollY - 200); });
-  const before = await y();
-  await page.touchscreen.tap(195, 400);
-  await page.waitForTimeout(150);
-  moves.push((await y()) - before);
-  await page.keyboard.type('x');
-  await page.waitForTimeout(150);
-  moves.push((await y()) - before);
-  check('tapping or typing in a long text box never jumps the page', moves.every((m) => Math.abs(m) < 5), moves.join(' '));
-  await context.close();
-});
-
 section('scrolling on other pages', async () => {
   const { context, page } = await open();
   const y = () => page.evaluate(() => Math.round(scrollY));
-  const launch = 'AI wrote your email. Would you send it?';
+  const launch = 'Train your AI intern in 60 seconds';
   await page.goto(BASE);
   if (!(await page.getByRole('heading', { name: launch }).count())) { await context.close(); return; }
-  const start = page.getByRole('link', { name: /Try the Reply Test|Start/ }).first();
+  const start = page.getByRole('link', { name: 'Meet your intern' });
   await page.evaluate(() => window.scrollTo(0, 300));
   const scrolled = await y();
   await start.evaluate((el) => el.click());
-  await at(page, 'spot');
+  await at(page, 'meet');
   await page.goBack();
   await page.getByRole('heading', { name: launch }).waitFor();
   await page.evaluate(() => window.scrollTo(0, 300));
   await start.evaluate((el) => el.click());
-  await at(page, 'spot');
+  await at(page, 'meet');
   const again = await y();
   await page.reload();
-  await at(page, 'spot');
+  await at(page, 'meet');
   await page.goBack();
   await page.getByRole('heading', { name: launch }).waitFor();
   const setting = await page.evaluate(() => history.scrollRestoration);
-  check('the test opens at its top from a scrolled page, and leaves other pages their scrolling', scrolled > 100 && again === 0 && setting === 'auto', `${scrolled} ${again} ${setting}`);
+  check('the exercise opens at its top from a scrolled page, and leaves other pages their scrolling', scrolled > 100 && again === 0 && setting === 'auto', `${scrolled} ${again} ${setting}`);
   await context.close();
 });
 
@@ -460,29 +409,13 @@ section('storage blocked', async () => {
   await context.close();
 });
 
-section('typed text', async () => {
-  const { context, page } = await open();
-  await page.goto(`${BASE}/reply-test`);
-  await finish(page);
-  await button(page, /Train your AI Intern/).click();
-  await page.getByText('Add your own rules or writing').click();
-  await page.getByLabel('A short email you wrote').fill('Hi Zorblax,\nThe kettle is late. Can you order another?\nPim');
-  await page.waitForTimeout(200);
-  const stored = await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }, location.href, history.state]));
-  check('a pasted example is never stored', !/Zorblax|kettle/.test(stored) && /answer/.test(stored));
-  await page.reload();
-  await at(page, 'style');
-  check('and a refresh clears it', !(await page.locator('main').innerText()).includes('sentence length'));
-  await context.close();
-});
-
 section('page metadata', async () => {
   const { context, page, problems } = await open();
   await page.goto(`${BASE}/reply-test`);
-  await page.waitForFunction(() => document.title.startsWith('The Reply Test'));
+  await page.waitForFunction(() => document.title.startsWith('Train your AI intern'));
   const noindex = await page.locator('meta[name="robots"]').getAttribute('content');
   await page.getByRole('link', { name: 'Untutorial home' }).click();
-  await page.waitForFunction(() => document.title.startsWith('Untutorial'));
+  await page.waitForFunction(() => !document.title.startsWith('Train'));
   check('page title and noindex apply to /reply-test only', noindex === 'noindex' && (await page.locator('meta[name="robots"]').count()) === 0);
   check('page metadata: no page errors', problems.length === 0, problems.join(' | '));
   await context.close();
