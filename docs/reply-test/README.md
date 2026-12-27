@@ -125,9 +125,25 @@ Both drafts are checked in the server and again in the browser: every fact prese
 
 ## Privacy
 
-- The exercise makes no request of its own. The site's existing Vercel page-view script and Google Fonts load here as on every other page.
+- Apart from usage events, the exercise makes no request of its own. The site's existing Vercel page-view script and Google Fonts load here as on every other page.
 - Nobody types or pastes anything. Untutorial never connects to anyone's email. The card's guides point people to their own AI account.
-- Events are off. If `VITE_REPLY_TEST_ANALYTICS=true`, these go through the existing Vercel Analytics package with fixed labels, no ID and no text: `start`, `feedback_selected`, `first_rewrite_seen`, `transfer_seen`, `preference_vote`, `instructions_copied`, `usefulness_rated`. Update the privacy notice first. Vercel's custom events may need a paid plan, so check that too.
+- Usage events are on (`VITE_REPLY_TEST_ANALYTICS` in `.env`), and the first screen says so. They hold fixed labels only: no ID, no text. See below.
 - "Was this useful?" appears only when events are on. Otherwise the answer would go nowhere.
 - Server logs hold operation, outcome, versions, token counts and a coarse duration. Counters hold a daily-changing keyed hash of the address. Counters more than 2 days old are deleted the next time a call is reserved.
 - The function skips Supabase's JWT check, like the others here, because there is no login.
+
+## Reading the usage events
+
+They go to the Vercel Analytics the site already uses, as page views. Vercel's custom events need a paid plan, and page views don't. In Vercel, open the project, then **Analytics**, and look under **Pages**:
+
+| Page | Meaning |
+|---|---|
+| `/reply-test/start/…` | Opened the exercise, and where from: `instagram`, `linkedin`, `direct` or `other`. Share links ending `?source=linkedin` to use this. |
+| `/reply-test/feedback/…` | Tapped a choice: `status`, `short`, `plain`, `formal` or `as_is` |
+| `/reply-test/rewrite-seen` | Saw the first rewrite |
+| `/reply-test/second-email/…` | Reached the second email, and how long it took from the start |
+| `/reply-test/vote/…` | Voted `with` or `without` feedback |
+| `/reply-test/copied` | Copied the card |
+| `/reply-test/useful/…` | Answered `yes`, `a_little` or `no` |
+
+Compare **visitors**, not views: someone who taps a choice twice adds two views. These steps also add to the site's total page views. One full run is about 10 views. Vercel's free plan includes 50,000 a month, then pauses counting without charging.

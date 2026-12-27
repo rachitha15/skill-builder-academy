@@ -1,4 +1,4 @@
-// Off by default. When switched on, only the allowlisted labels below can leave the
+// On when VITE_REPLY_TEST_ANALYTICS is "true". Only the allowlisted labels below can leave the
 // page: no IDs, message text, URLs or anything a person typed.
 import type { TestState } from './state-machine';
 import { VOTES } from './state-machine';
@@ -11,7 +11,7 @@ export const EVENTS = [
 export type EventName = (typeof EVENTS)[number];
 
 const SOURCES = ['instagram', 'linkedin', 'direct', 'other'] as const;
-const DURATIONS = ['<30s', '30-60s', '60-90s', '90-180s', '>180s'] as const;
+const DURATIONS = ['under-30s', '30-60s', '60-90s', '90-180s', 'over-180s'] as const;
 export const RATINGS = ['yes', 'a_little', 'no'] as const;
 export type Source = (typeof SOURCES)[number];
 export type Rating = (typeof RATINGS)[number];
@@ -47,7 +47,7 @@ export function sanitize(input: EventInput): EventPayload {
 
 export function durationBucket(ms: number): (typeof DURATIONS)[number] {
   const s = ms / 1000;
-  return s < 30 ? '<30s' : s < 60 ? '30-60s' : s < 90 ? '60-90s' : s <= 180 ? '90-180s' : '>180s';
+  return s < 30 ? 'under-30s' : s < 60 ? '30-60s' : s < 90 ? '60-90s' : s <= 180 ? '90-180s' : 'over-180s';
 }
 
 /** Reduces a campaign link to one of four labels. The raw query string is not kept. */
@@ -73,10 +73,33 @@ export function createAnalytics(options: { enabled: boolean; transport: Transpor
 }
 export type Analytics = ReturnType<typeof createAnalytics>;
 
-/** Uses the Vercel Analytics package the site already ships. */
-const vercelTransport: Transport = async (event, payload) => {
-  const { track } = await import('@vercel/analytics');
-  track(`reply_test_${event}`, payload);
+/** Each step gets an address of its own, with at most one detail: "/reply-test/vote/with". */
+const DETAIL: Record<EventName, [step: string, detail?: keyof EventInput]> = {
+  start: ['start', 'source'],
+  feedback_selected: ['feedback', 'feedback'],
+  first_rewrite_seen: ['rewrite-seen'],
+  transfer_seen: ['second-email', 'durationBucket'],
+  preference_vote: ['vote', 'vote'],
+  instructions_copied: ['copied'],
+  usefulness_rated: ['useful', 'rating'],
+};
+export function stepPath(event: EventName, payload: EventPayload): string {
+  const [step, detail] = DETAIL[event];
+  return ['/reply-test', step, ...(detail && payload[detail] ? [payload[detail]] : [])].join('/');
+}
+
+/**
+ * Sends each step as a page view to the Vercel Analytics the site already uses. Its custom
+ * events need a paid plan, and page views don't.
+ *
+ * The address is changed for this one view only. Passing `path` with the view would be
+ * shorter, but Vercel's script keeps that path and gives it to every later page too.
+ */
+export const vercelTransport: Transport = (event, payload) => {
+  const url = window.location.origin + stepPath(event, payload);
+  window.va?.('beforeSend', (view: { url: string }) => ({ ...view, url }));
+  window.va?.('pageview', {});
+  window.va?.('beforeSend', (view: { url: string }) => view);
 };
 
 export const analytics = createAnalytics({ enabled: ANALYTICS_ENABLED, transport: vercelTransport });

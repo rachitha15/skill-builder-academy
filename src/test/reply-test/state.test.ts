@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EVENTS, choiceLabel, createAnalytics, durationBucket, sanitize, sourceFrom } from "@/features/reply-test/analytics";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EVENTS, choiceLabel, createAnalytics, durationBucket, sanitize, sourceFrom, stepPath, vercelTransport } from "@/features/reply-test/analytics";
 import { copyText } from "@/features/reply-test/clipboard";
 import { LiveError, createLiveDrafts } from "@/features/reply-test/live-drafts";
 import type { Action, TestState } from "@/features/reply-test/state-machine";
@@ -87,8 +87,50 @@ describe("analytics", () => {
     for (const transport of [() => { throw new Error("x"); }, () => Promise.reject(new Error("x"))]) expect(() => createAnalytics({ enabled: true, transport }).track(EVENTS[0])).not.toThrow();
   });
   it("reduces time and source to labels", () => {
-    expect([5, 45, 75, 100, 400].map((s) => durationBucket(s * 1000))).toEqual(["<30s", "30-60s", "60-90s", "90-180s", ">180s"]);
+    expect([5, 45, 75, 100, 400].map((s) => durationBucket(s * 1000))).toEqual(["under-30s", "30-60s", "60-90s", "90-180s", "over-180s"]);
     expect(["", "?utm_source=LinkedIn", "?source=me@x.com"].map(sourceFrom)).toEqual(["direct", "linkedin", "other"]);
+  });
+});
+
+describe("sending steps to Vercel", () => {
+  /** What Vercel's script does with these calls: beforeSend is replaced, then applied to each view as it is sent. */
+  const script = () => {
+    const sent: string[] = [];
+    let before = (view: { url: string }) => view;
+    const va = (name: string, value: never) => {
+      if (name === "beforeSend") before = value;
+      if (name === "pageview") sent.push(before({ url: window.location.href }).url);
+    };
+    return { sent, va };
+  };
+  afterEach(() => { window.va = undefined; });
+
+  it("names the step, and leaves the next ordinary page view alone", () => {
+    const { sent, va } = script();
+    window.va = va as never;
+    const real = createAnalytics({ enabled: true, transport: vercelTransport });
+    real.track("start", { source: "linkedin" });
+    real.track("preference_vote", { vote: "with", choices: "status+short" });
+    window.va!("pageview", {});
+    expect(sent.map((url) => new URL(url).pathname)).toEqual(["/reply-test/start/linkedin", "/reply-test/vote/with", window.location.pathname]);
+  });
+  it("still names it right when the script arrives later and replays the calls", () => {
+    const queue: [string, never][] = [];
+    window.va = ((...call: [string, never]) => { queue.push(call); }) as never;
+    void vercelTransport("instructions_copied", {});
+    const { sent, va } = script();
+    queue.forEach((call) => va(...call));
+    va("pageview", undefined as never);
+    expect(sent.map((url) => new URL(url).pathname)).toEqual(["/reply-test/copied", window.location.pathname]);
+  });
+  it("does nothing when the script is blocked", () => {
+    window.va = undefined;
+    expect(() => vercelTransport("start", {})).not.toThrow();
+  });
+  it("makes plain addresses, for every event", () => {
+    const paths = EVENTS.map((e) => stepPath(e, sanitize({ feedback: "short", vote: "without", rating: "a_little", source: "direct", durationBucket: durationBucket(5) })));
+    expect(new Set(paths).size).toBe(EVENTS.length);
+    for (const path of paths) expect(path).toMatch(/^\/reply-test\/[a-z-]+(?:\/[a-z0-9_-]+)?$/);
   });
 });
 

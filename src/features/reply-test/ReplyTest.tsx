@@ -76,7 +76,7 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
         </div>
         <p className="sr-only">Step {position + 1} of 4: {STEP_NAMES[position]}</p>
 
-        {screen === 'meet' && <Meet />}
+        {screen === 'meet' && <Meet counted={analytics.enabled} />}
         {screen === 'feedback' && <Feedback key={state.startedAt} state={state} onToggle={test.toggle} onAsIs={test.toggleAsIs} bar={bar} />}
         {screen === 'payoff' && <Payoff state={state} onVote={test.vote} live={live} sessionId={sessionId} />}
         {screen === 'card' && <InstructionCard card={card} target={cardText} analytics={analytics} />}

@@ -176,4 +176,5 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 - **No model by default.** The `reply-test` edge function (`/drafts`) and the `reply_test_counters` migration exist for one optional button. It needs `VITE_REPLY_TEST_LIVE_PROVIDER` plus the required `REPLY_TEST_*` secrets listed in the README, including a dedicated API key and a daily call cap. It sends choices, never text
 - Bump `PROMPT_VERSION` in `prompts.ts` whenever a prompt or an instruction in `card.ts` changes
 - `vite.config.ts` writes `dist/reply-test/index.html` with this page's share text and `noindex`. To allow indexing, set `indexable` in `src/features/reply-test/page-meta.json`
+- Usage events are on (`VITE_REPLY_TEST_ANALYTICS` in `.env`). They are page views in the existing Vercel Analytics, such as `/reply-test/vote/with`, because custom events need a paid plan. Fixed labels only, never text or IDs
 - Tests: `npm test`, plus `scripts/reply-test-e2e.mjs` in a browser

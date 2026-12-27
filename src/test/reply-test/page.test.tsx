@@ -302,8 +302,13 @@ describe("events", () => {
     expect(transport.mock.calls.find(([name]) => name === "preference_vote")![1]).toEqual({ schemaVersion: 3, vote: "with", choices: "status+short" });
     expect(JSON.stringify(transport.mock.calls)).not.toMatch(/Maya|Daniel|Finance|laptop/);
   });
+  it("says that taps are counted, only when they are", () => {
+    mount({ analytics: createAnalytics({ enabled: true, transport: vi.fn() }) });
+    expect(text()).toMatch(/We count visits and taps to improve this, without cookies/);
+  });
   it("doesn't ask for a rating nobody would receive", () => {
     mount();
+    expect(text()).not.toMatch(/We count/);
     toCard("plain");
     expect(text()).not.toMatch(/Was this useful/);
   });
