@@ -14,24 +14,56 @@ const FULL = 'Two notes is my limit! Take one off to swap it.';
 /** With a rewrite on screen, "this version" would mean the rewrite. */
 const PREFER_FIRST = 'I prefer the first draft';
 
-/** On a short screen the draft starts behind the action bar, so a tap would seem to do nothing. Scrolls just far enough to show the change. */
-function useRevealChange(draft: RefObject<HTMLElement>, bar: RefObject<HTMLElement>, key: string): void {
+const SCROLL_MS = 500;
+/** Longer than the gap between two quick taps. */
+const PAUSE_MS = 600;
+
+/**
+ * On a short screen the draft starts behind the action bar, so a tap would seem to do
+ * nothing. Once the learner pauses, scrolls just far enough to show the change. The choices
+ * ignore the pointer while they move, so a tap can't land on the wrong one.
+ */
+function useReveal(says: RefObject<HTMLElement>, choices: RefObject<HTMLElement>, draft: RefObject<HTMLElement>, bar: RefObject<HTMLElement>, key: string) {
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const cancel = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (choices.current) choices.current.style.pointerEvents = '';
+  };
+  const scroll = (by: number) => {
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (choices.current) choices.current.style.pointerEvents = 'none';
+    timers.current.push(setTimeout(cancel, SCROLL_MS));
+    window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+  };
+
   const shown = useRef(key);
   useEffect(() => {
     if (shown.current === key) return;
     shown.current = key;
-    const card = draft.current;
-    if (!card || !bar.current) return;
-    const limit = getComputedStyle(bar.current).position === 'sticky' ? bar.current.getBoundingClientRect().top : window.innerHeight;
-    const mark = card.querySelector('mark')?.getClientRects()[0];
-    const top = card.getBoundingClientRect().top;
-    // The first changed line and a little after it, or the first lines of the email.
-    const wanted = mark ? mark.bottom + 64 : top + 200;
-    const by = Math.min(wanted - limit, top - 12);
-    if (by <= 0) return;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
-  }, [bar, draft, key]);
+    cancel();
+    timers.current.push(setTimeout(() => {
+      const card = draft.current;
+      if (!card || !bar.current) return;
+      const limit = getComputedStyle(bar.current).position === 'sticky' ? bar.current.getBoundingClientRect().top : window.innerHeight;
+      const mark = card.querySelector('mark')?.getClientRects()[0];
+      const top = card.getBoundingClientRect().top;
+      // The first changed line and a little after it, or the first lines of the email.
+      const by = Math.min((mark ? mark.bottom + 64 : top + 200) - limit, top - 12);
+      if (by > 0) scroll(by);
+    }, PAUSE_MS));
+    // Everything else it reads is a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => cancel, []);
+
+  /** Brings back what the intern says, if an earlier scroll hid it. */
+  return () => {
+    cancel();
+    const top = says.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) scroll(top - 12);
+  };
 }
 
 export function Feedback({ state, onToggle, onAsIs, bar }: { state: TestState; onToggle: (p: Preference) => void; onAsIs: () => void; bar: RefObject<HTMLElement> }) {
@@ -43,13 +75,16 @@ export function Feedback({ state, onToggle, onAsIs, bar }: { state: TestState; o
   const rewritten = text !== original;
   const pieces = useMemo(() => {
     if (!rewritten) return undefined;
-    const all = changedWords(original, text);
+    // A lone joining word is new only because the words around it went.
+    const all = changedWords(original, text).map((p) => (/^(?:an?|the|and|but|so|to)$/i.test(p.text.trim()) ? { ...p, changed: false } : p));
     // When the padding is simply cut, marking the one or two joining words would point at nothing.
     return wordCount(all.filter((p) => p.changed).map((p) => p.text).join(' ')) > 3 ? all : undefined;
   }, [original, rewritten, text]);
   const draft = useRef<HTMLDivElement>(null);
-  useRevealChange(draft, bar, key);
-  const says = refused ? FULL
+  const says = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const showSays = useReveal(says, choices, draft, bar, key);
+  const words = refused ? FULL
     : asIs ? 'Thank you! I’ll keep this style.'
     : preferences.length ? `Got it: ${preferences.map((p) => PREFERENCE_TEXT[p].noted).join(', ')}.`
     : 'Pick up to two.';
@@ -57,13 +92,14 @@ export function Feedback({ state, onToggle, onAsIs, bar }: { state: TestState; o
   const pick = (p: Preference) => {
     const tooMany = isFull(state) && !preferences.includes(p);
     setRefused(tooMany);
-    if (!tooMany) onToggle(p);
+    if (tooMany) showSays();
+    else onToggle(p);
   };
 
   return (
     <>
-      <InternSays small question="What would you change before sending this?" pose={asIs ? 'proud' : preferences.length && !refused ? 'helpful' : 'confused'} moment={`${key}:${refused}`}>{says}</InternSays>
-      <div role="group" aria-label="Your feedback. Pick up to two." className="mb-5">
+      <div ref={says}><InternSays small question="What would you change before sending this?" pose={asIs ? 'proud' : preferences.length && !refused ? 'helpful' : 'confused'} moment={`${key}:${refused}`}>{words}</InternSays></div>
+      <div ref={choices} role="group" aria-label="Your feedback. Pick up to two." className="mb-5">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:grid-cols-2">
           {PREFERENCES.map((p) => <Choice key={p} on={preferences.includes(p)} dim={isFull(state)} onClick={() => pick(p)}>{PREFERENCE_TEXT[p].label}</Choice>)}
         </div>

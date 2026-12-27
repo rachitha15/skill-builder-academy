@@ -154,6 +154,7 @@ describe("checking a live draft", () => {
     ["hires who don't start", good.replace("start on Monday", "do not start on Monday"), "wrong_number"],
     ["Thursday as the delivery day", good.replace(/Could you[^?]*\?/, "Please deliver the other 8 by 3 PM on Thursday, and confirm the date."), "wrong_deadline"],
     ["an unclear deadline", good.replace(/Could you[^?]*\?/, "Could you confirm when the other 8 will arrive by 3 PM on Thursday?"), "wrong_deadline"],
+    ["needing the laptops by Thursday", good.replace(/Could you[^?]*\?/, "We need the other 8 by 3 PM on Thursday. Please confirm the date."), "wrong_deadline"],
     ["an invented payment", `${good} We have already paid in full.`, "invented"],
     ["no start date", good.replace("Our new hires start on Monday.", ""), "missing_start"],
     ["markdown", `**${good}**`, "markup"],
@@ -172,6 +173,9 @@ describe("checking a live draft", () => {
     "Please tell me when the other 8 will arrive as soon as possible, and by 3 PM on Thursday at the latest.",
   ])("accepts other good wording: %s", (request) => {
     expect(checkDraft(`Hi Daniel,\n\nThank you for the delivery earlier today. We ordered 20 laptops and received 12. ${request} Our new hires start on Monday.\n\nThanks,`)).toMatchObject({ ok: true });
+  });
+  it.each(["Only 12 of the 20 laptops arrived today.", "Only 12 of our 20 laptops have arrived today.", "Today, 12 of the 20 laptops arrived."])("accepts: %s", (opening) => {
+    expect(checkDraft(`Hi Daniel,\n\n${opening} Could you confirm by 3 PM on Thursday when the other 8 will arrive? Our new hires start on Monday.\n\nBest regards,`)).toMatchObject({ ok: true });
   });
   it("allows straight apostrophes and other ways to write the time", () => {
     expect(checkDraft(LAPTOPS.drafts.plain.replace(/’/g, "'").replace("3 PM", "3:00 p.m.")).ok).toBe(true);

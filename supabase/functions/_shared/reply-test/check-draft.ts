@@ -22,7 +22,7 @@ const SWAPPED = [
   /\b\d+ new (?:hires|starters|joiners)\b|\b(?:not|n’t) start\b/i,
 ];
 /** Thursday is when the answer is due, not the laptops. */
-const DELIVER_BY_THURSDAY = /\b(?:deliver|arrives?|reach(?:es)?|send (?:us )?the (?:other|remaining|rest|last|missing))\b[^.?!,]*\bby (?:THREEPM|Thursday)/i;
+const DELIVER_BY_THURSDAY = /\b(?:deliver|arrives?|reach(?:es)?|send (?:us )?the (?:other|remaining|rest|last|missing)|(?:need|have|get|want) the (?:other|remaining|rest|last|missing))\b[^.?!,]*\bby (?:THREEPM|Thursday)/i;
 /** The writer offering or committing to something. */
 const COMMITS = /\b(?:I|we)(?:[’']ll| will| can| shall| plan to| intend to| am going to| are going to)\b(?! (?:be )?(?:need|grateful|appreciate))/i;
 const PLACEHOLDER = /\[[^\]]*\]|https?:|www\.|[*_#`{}<>]/;
@@ -46,7 +46,9 @@ export function checkDraft(raw: unknown): Checked {
   need("missing_deadline", /THREEPM[^.?!]*\bThursday\b|\bThursday\b[^.?!]*THREEPM/i);
   refuse("wrong_deadline", DELIVER_BY_THURSDAY);
   need("missing_request", /\b(?:confirm|tell|let (?:me|us) know|send|share|provide|give|need)\b[^.?!]*\b(?:dates?|when)\b|\bwhen (?:will|can|are|is)\b|\bwhat is the delivery date\b/i);
-  if (SWAPPED.some((pattern) => pattern.test(plain))) issues.push("wrong_number");
+  // "12 of the 20 laptops arrived" is right, but contains "20 laptops arrived".
+  const counted = plain.replace(/\b(?:12|twelve) of (?:the |our )?(?:20|twenty)\b/gi, "12");
+  if (SWAPPED.some((pattern) => pattern.test(plain) && pattern.test(counted))) issues.push("wrong_number");
   if ((plain.match(/\d+/g) ?? []).some((n) => !["20", "12", "8"].includes(n)) || NUMBER_WORDS.test(plain)) issues.push("new_number");
   refuse("new_time", OTHER_TIMES);
   refuse("invented", INVENTED);

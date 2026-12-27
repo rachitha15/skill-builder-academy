@@ -143,8 +143,8 @@ describe("the exercise", () => {
     mount();
     toCard("short");
     cleanup();
-    const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Link to="/reply-test">go</Link><Routes><Route path="/" element={null} /><Route path="/reply-test" element={<ReplyTest live={null} analytics={quiet} />} /></Routes></MemoryRouter>);
-    at("/reply-test");
+    const at = (path: string, state?: object) => render(<MemoryRouter initialEntries={[{ pathname: path, state }]}><Link to="/reply-test">go</Link><Routes><Route path="/" element={null} /><Route path="/reply-test" element={<ReplyTest live={null} analytics={quiet} />} /></Routes></MemoryRouter>);
+    at("/reply-test", { replyTest: 3 });
     expect(heading()).toBe("Take your intern with you");
     cleanup();
     at("/");

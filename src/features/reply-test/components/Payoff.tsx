@@ -27,7 +27,7 @@ export function Payoff({ state, onVote, live, sessionId }: { state: TestState; o
     <>
       <ScreenHeading eyebrow="A new email, for someone else">{asIs ? 'What one instruction can do' : 'Your intern remembered'}</ScreenHeading>
       <InternSays pose="helpful" cheer>
-        {asIs ? 'You liked my style, so I kept it. Here’s the same email with one instruction added.' : `I remembered your feedback and applied it to this new task. My notes say: ${noted}.`}
+        {asIs ? 'You liked my style, so I kept it. Here’s a new email two ways: with one extra instruction, then in my usual style.' : `I remembered your feedback and applied it to this new task. My notes say: ${noted}.`}
       </InternSays>
       <Situation task={LAPTOPS} title={`To ${LAPTOPS.recipient}`} />
 

@@ -26,7 +26,7 @@ export const REPORT: Task = {
   facts: [
     "Three of the four sections are complete.",
     "The Finance numbers don’t match yet, so the conclusion can’t be confirmed.",
-    "You can send an update by 10 AM tomorrow.",
+    "You’ll send an update by 10 AM tomorrow.",
   ],
   drafts: {
     none: `Hi Maya,

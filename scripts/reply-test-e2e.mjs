@@ -159,7 +159,7 @@ section('seeing the change', async () => {
     for (const key of KEYS) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await button(page, LABELS[key]).click();
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(1_300);
       // Whole lines of the new text that are above the bar: marked ones, or any if words were only cut.
       lines[key] = await page.evaluate(() => {
         const bar = [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).position === 'sticky');
@@ -172,6 +172,45 @@ section('seeing the change', async () => {
       await button(page, LABELS[key]).click();
     }
     check(`${width}x${height}: the change is on screen right after every choice`, Object.values(lines).every((n) => n > 0), JSON.stringify(lines));
+    await context.close();
+  }));
+});
+
+section('quick taps', async () => {
+  // Two taps at fixed places, the way a thumb does it. The page may scroll after the first.
+  await Promise.all([[375, 553], [360, 640], [320, 568], [667, 375]].map(async ([width, height]) => {
+    const { context, page } = await open({ width, height, hasTouch: true, isMobile: true });
+    await page.goto(`${BASE}/reply-test`);
+    await button(page, 'Give your intern feedback').click();
+    await page.waitForTimeout(500);
+    const wrong = [];
+    for (const gap of [200, 400, 650, 850]) {
+      for (const [a, b] of [['status', 'short'], ['short', 'formal']]) {
+        const spots = [];
+        for (const key of [a, b]) {
+          const box = await button(page, LABELS[key]).boundingBox();
+          spots.push([box.x + box.width / 2, box.y + box.height / 2]);
+        }
+        await page.touchscreen.tap(...spots[0]);
+        await page.waitForTimeout(gap);
+        await page.touchscreen.tap(...spots[1]);
+        await page.waitForTimeout(100);
+        const on = await page.locator('[aria-pressed=true]').allInnerTexts();
+        // A tap while the page moves may be ignored, but must never pick something else.
+        if (!on.includes(LABELS[a]) || on.some((t) => t !== LABELS[a] && t !== LABELS[b])) wrong.push(`${gap}: ${on}`);
+        if (gap <= 400 && on.length !== 2) wrong.push(`${gap}: lost a tap`);
+        for (const key of [a, b]) if (on.includes(LABELS[key])) await button(page, LABELS[key]).click();
+        await page.waitForTimeout(1_200);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+    }
+    check(`${width}x${height}: a quick second tap never picks the wrong thing`, wrong.length === 0, wrong.join(' | '));
+    for (const key of ['status', 'short']) await button(page, LABELS[key]).click();
+    await page.waitForTimeout(1_300);
+    await button(page, LABELS.plain).click();
+    await page.waitForTimeout(800);
+    const box = await page.getByText('Two notes is my limit').boundingBox();
+    check(`${width}x${height}: a refused third choice explains itself on screen`, box.y >= 0 && box.y + box.height <= height, String(box.y));
     await context.close();
   }));
 });

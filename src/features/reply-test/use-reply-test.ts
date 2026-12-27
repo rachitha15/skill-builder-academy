@@ -16,15 +16,17 @@ interface HistoryState {
 
 export function useReplyTest(analytics: Analytics) {
   const navigationType = useNavigationType();
+  const location = useLocation();
   const [state, dispatch] = useReducer(reducer, undefined, () => {
     const saved = loadState();
-    // Someone who finished and then follows a link here wants to start again, not to see their old card.
-    return saved && !(navigationType === 'PUSH' && saved.position === CARD) ? saved : createInitialState();
+    // Refresh, Back and Forward keep the history entry we wrote. Without one, someone who
+    // finished has followed a link here, and wants to start again, not to see their old card.
+    const newVisit = (location.state as HistoryState | null)?.replyTest === undefined;
+    return saved && !(newVisit && saved.position === CARD) ? saved : createInitialState();
   });
   const latest = useRef(state);
   latest.current = state;
 
-  const location = useLocation();
   const navigate = useNavigate();
   const history = useMemo(() => (location.state ?? {}) as HistoryState, [location.state]);
   const { position } = state;
