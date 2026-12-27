@@ -21,7 +21,7 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
   // As it was on arrival, so joining or finishing now doesn't change the page under the reader.
   const [wasJoined] = useState(joined);
   const [returning] = useState(joined && done.includes(challenge.id));
-  const [timesLeft, setTimesLeft] = useState(0); // Leaving clears the answers, so the question starts again.
+  const [timesLeft, setTimesLeft] = useState(0); // Leaving clears the answers, so the question starts again, unless they are typing in it.
   useEffect(() => finish(challenge.id), []);
   return (
     <>
@@ -66,7 +66,7 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
               <p className="mb-5 mt-2 max-w-prose text-pretty leading-relaxed text-muted-foreground">I’m Rachitha. I’m trying to help 100 working professionals get better at AI in 90 days, with short challenges like this one. Joining is optional, and your card is yours either way.</p>
             </>
           )}
-          <JoinChallenge source="reply-test" onLeft={() => setTimesLeft((n) => n + 1)} next={<button type="button" onClick={backToCard} className={secondaryButton}>Back to my instructions</button>} />
+          <JoinChallenge source="reply-test" onLeft={() => { if (document.activeElement?.tagName !== 'TEXTAREA') setTimesLeft((n) => n + 1); }} next={<button type="button" onClick={backToCard} className={secondaryButton}>Back to my instructions</button>} />
         </section>
       </div>
     </>

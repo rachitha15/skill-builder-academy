@@ -153,8 +153,8 @@ describe("requests from the page", () => {
     expect(cookies(await act(rate, makeEnv(), { cookie: mine })).some((c) => c.startsWith("untutorial_feedback="))).toBe(false);
     calls = [];
     const joined = await act(rate, makeEnv(), { cookie: `untutorial_member=${"b".repeat(64)}` });
-    expect(did("challenge_answer")[0]).toMatchObject({ p_session_hash: expect.any(String), p_browser_hash: null });
-    expect(cookies(joined)).toHaveLength(1);
+    expect(did("challenge_answer")[0]).toMatchObject({ p_session_hash: expect.any(String), p_browser_hash: expect.any(String) });
+    expect(cookies(joined)).toHaveLength(2); // The browser code too, so a rating whose reply was lost just before joining can still be found and deleted.
   });
   it("forgets this browser when someone leaves", async () => {
     const response = await act({ visit: VISIT, action: "leave" }, makeEnv(), { cookie: `untutorial_member=${"b".repeat(64)}; ${STATE_COOKIE}=${writeState({ joined: true, done: ["reply-test"], useful: {}, realWork: { "reply-test": "helped" } })}` });

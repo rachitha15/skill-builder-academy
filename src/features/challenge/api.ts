@@ -7,7 +7,7 @@ const URL = '/api/challenge';
 export type Result = 'ok' | 'invalid' | 'slow_down' | 'failed';
 type Action = ChallengeRequest extends infer R ? (R extends { visit: string } ? Omit<R, 'visit'> : never) : never;
 
-// Kept from just before joining until the reply arrives. If the reply is lost, even a reload can try again as the same browser.
+// Kept from just before joining until the server confirms it. If the reply is lost, even a reload can try again as the same browser.
 const PENDING = 'untutorial-joining';
 const pending = {
   read: () => { try { return localStorage.getItem(PENDING); } catch { return null; } },

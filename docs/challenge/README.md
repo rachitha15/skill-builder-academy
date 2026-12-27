@@ -2,7 +2,7 @@
 
 Optional signup, feedback, public progress and a private owner page. The Reply Test and every future challenge work without any of it.
 
-**Status: built and tested against a throwaway database. Not set up on the live site.** Until the steps below are done, the homepage says "The live progress numbers aren't available right now" and signups say they didn't save.
+**Status: built and tested against a throwaway database. Not set up on the live site.** Until the steps below are done, the homepage says "The live progress numbers aren't available right now" and joining says it couldn't be confirmed.
 
 ## Set it up
 
@@ -84,7 +84,7 @@ A "Yes" to "Was this challenge useful?" never counts as helped. The public numbe
 
 Cookies are set only when someone joins or sends feedback. One readable cookie remembers what they did, so the page doesn't ask twice. It holds no email. **Leave** deletes everything that browser sent: the signup, its answers and any rating given before joining. The delete button in an email removes the signup and the answers saved with it. It can't find a rating given before joining, because that was never linked to the email, and the page says so.
 
-While someone is joining, the browser keeps a random code in `localStorage` (`untutorial-joining`) until the reply arrives, so trying again after a dropped connection still counts as the same browser.
+While someone is joining, the browser keeps a random code in `localStorage` (`untutorial-joining`) until the signup is confirmed, so trying again after a dropped connection still counts as the same browser.
 
 Server logs hold the action and its result, never an email, comment or address.
 

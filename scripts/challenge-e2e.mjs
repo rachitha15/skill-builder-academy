@@ -168,6 +168,14 @@ try {
     check('after a lost reply, the latest choice about emails wins, and a finished challenge is kept', off === false && (await consent()) === true && (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'unsure@example.com'")) === 1);
     await db.sql("DELETE FROM challenge_participants WHERE email = 'unsure@example.com'");
 
+    const dropped = person();
+    await dropped.act({ action: 'feedback', challenge: 'reply-test', useful: 'no', comment: 'Lost reply' }, { keep: false });
+    await dropped.join('dropped@example.com');
+    await dropped.rate('yes');
+    const once = await db.sql("SELECT f.useful FROM challenge_feedback f LEFT JOIN challenge_participants p ON p.id = f.participant_id WHERE f.comment = 'Lost reply' OR p.email = 'dropped@example.com'");
+    await dropped.act({ action: 'leave' });
+    check('a rating whose reply was lost is updated by the retry, and goes when they leave', JSON.stringify(once) === '[{"useful":"yes"}]' && (await count('challenge_feedback', "comment = 'Lost reply'")) === 0);
+
     const laptop = person();
     await laptop.rate('no', 'Private before');
     await laptop.join('race@example.com');
@@ -444,8 +452,9 @@ try {
       await page.getByRole('heading', { name: 'Deleted' }).waitFor();
       await page.goto(`${base}/reply-test`);
       await toCard(page);
-      await page.getByLabel('Your email').waitFor();
-      check('after deleting from an email link, that browser no longer says it joined', (await count('challenge_participants', "email = 'link@example.com'")) === 0 && (await page.getByText('You’ve joined').count()) === 0);
+      await button(page, 'Leave').click();
+      await button(page, 'Leave and delete').click();
+      check('deleting from an email link works, and that browser can still clear itself', (await sees(page, /Everything sent from this browser is deleted/)) && (await count('challenge_participants', "email = 'link@example.com'")) === 0);
       await context.close();
     },
     'owner in a browser': async () => {

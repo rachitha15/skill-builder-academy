@@ -10,7 +10,7 @@ import type { Source } from './contract';
 const PROBLEMS: Record<Exclude<Result, 'ok'>, string> = {
   invalid: 'That email doesn’t look right. Check it and try again.',
   slow_down: 'There have been a lot of signups from your network. Try again in an hour. You can do every challenge without joining.',
-  failed: 'I couldn’t confirm that you’ve joined. Try again: you’ll only be counted once. Or carry on without joining.',
+  failed: 'I couldn’t confirm that you’ve joined. Try again with the same email: you’ll only be counted once. Or carry on without joining.',
 };
 const link = cn('inline-flex min-h-11 min-w-11 items-center rounded text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing);
 

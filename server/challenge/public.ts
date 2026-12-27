@@ -6,10 +6,10 @@ import { DbError, sha256 } from './env.js';
 import { MAX_BODY, allowed, cookie, log, readCookie, sameOrigin } from './http.js';
 
 /** Proves which signup this browser made. Pages can't read it. */
-export const MEMBER_COOKIE = 'untutorial_member';
+const MEMBER_COOKIE = 'untutorial_member';
 /** Lets someone who hasn't joined change their own answer. Never linked to a signup. */
 const ANONYMOUS_COOKIE = 'untutorial_feedback';
-export const PATH = '/api/challenge';
+const PATH = '/api/challenge';
 const YEAR = 365;
 const JOINS_PER_HOUR = 40;
 const ANSWERS_PER_HOUR = 90;
@@ -110,6 +110,8 @@ async function run(input: ChallengeRequest, request: Request, { rpc, email, sign
   const secret = (name: string, value: string, days = YEAR) => cookie(request, name, value, { path: PATH, days });
   const member = token(MEMBER_COOKIE);
   const memberHash = member && sha256(member);
+  // Comes from the visit when there is no cookie yet, so a rating whose reply was lost can still be found.
+  const anonymous = token(ANONYMOUS_COOKIE) ?? sign('anonymous', input.visit);
   const state = readState(request.headers.get('cookie') ?? '');
   const remember = (next: BrowserState) => cookie(request, STATE_COOKIE, writeState(next), { path: '/', days: YEAR, readable: true });
   const done = (ids: string[]) => [...new Set([...state.done, ...ids])];
@@ -140,9 +142,8 @@ async function run(input: ChallengeRequest, request: Request, { rpc, email, sign
     case 'feedback':
     case 'real-work': {
       const known = token(ANONYMOUS_COOKIE);
-      const anonymous = known ?? (member ? null : sign('anonymous', input.visit));
       await rpc('challenge_answer', {
-        p_session_hash: memberHash, p_browser_hash: anonymous && sha256(anonymous), p_challenge_id: input.challenge,
+        p_session_hash: memberHash, p_browser_hash: sha256(anonymous), p_challenge_id: input.challenge,
         p_useful: input.action === 'feedback' ? input.useful : null,
         p_comment: input.action === 'feedback' ? input.comment ?? null : null,
         p_real_work: input.action === 'real-work' ? input.answer : null,
@@ -150,12 +151,10 @@ async function run(input: ChallengeRequest, request: Request, { rpc, email, sign
       const next = input.action === 'feedback'
         ? { ...state, useful: { ...state.useful, [input.challenge]: input.useful } }
         : { ...state, realWork: { ...state.realWork, [input.challenge]: input.answer } };
-      return [remember(next), ...(anonymous && anonymous !== known ? [secret(ANONYMOUS_COOKIE, anonymous)] : [])];
+      return [remember(next), ...(anonymous !== known ? [secret(ANONYMOUS_COOKIE, anonymous)] : [])];
     }
-    case 'leave': {
-      const anonymous = token(ANONYMOUS_COOKIE);
-      if (memberHash || anonymous) await rpc('challenge_leave', { p_session_hash: memberHash, p_browser_hash: anonymous && sha256(anonymous) });
+    case 'leave':
+      await rpc('challenge_leave', { p_session_hash: memberHash, p_browser_hash: sha256(anonymous) });
       return [secret(MEMBER_COOKIE, '', 0), secret(ANONYMOUS_COOKIE, '', 0), remember(emptyState())];
-    }
   }
 }

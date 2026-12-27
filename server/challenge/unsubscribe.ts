@@ -1,7 +1,5 @@
 import type { Env } from './env.js';
-import { STATE_COOKIE } from '../../src/features/challenge/contract.js';
-import { cookie, escapeHtml, htmlPage, log } from './http.js';
-import { MEMBER_COOKIE, PATH } from './public.js';
+import { escapeHtml, htmlPage, log } from './http.js';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const tokenOf = (request: Request) => {
@@ -34,10 +32,8 @@ export async function postUnsubscribe(request: Request, env: Env): Promise<Respo
     log('unsubscribe', 'error');
     return failed();
   }
+  // This browser may have joined with a different email, so its cookies stay: they are its only way to leave.
   return remove
-    ? htmlPage('Deleted', '<h1>Deleted</h1><p>Your email and the answers saved with it are gone. You can still use every challenge without joining.</p><p class="dim">A rating you gave before joining isn’t linked to your email, so I can’t find it from here. If a page still says you’ve joined, press Leave there. That deletes everything sent from that browser.</p>', {
-        // So this browser doesn't go on saying it has joined.
-        headers: [['Set-Cookie', cookie(request, MEMBER_COOKIE, '', { path: PATH, days: 0 })], ['Set-Cookie', cookie(request, STATE_COOKIE, '', { path: '/', days: 0, readable: true })]],
-      })
+    ? htmlPage('Deleted', '<h1>Deleted</h1><p>Your email and the answers saved with it are gone. You can still use every challenge without joining.</p><p class="dim">A rating you gave before joining isn’t linked to your email, so I can’t find it from here. The site will still say you’ve joined in the browser you used. Press Leave there to clear that, and to delete that rating too.</p>')
     : htmlPage('Emails stopped', '<h1>Done. No more challenge emails.</h1><p>You’re still in the challenge, and every challenge stays free.</p>');
 }
