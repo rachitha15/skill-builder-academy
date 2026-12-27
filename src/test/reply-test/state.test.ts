@@ -128,12 +128,13 @@ describe("live drafts", () => {
 });
 
 describe("copying", () => {
-  it("selects a text box when the clipboard is blocked", async () => {
-    const box = document.createElement("textarea");
-    box.value = "hello";
-    document.body.append(box);
-    expect(await copyText("hello", box)).toBe("selected");
-    expect([box.selectionStart, box.selectionEnd, document.activeElement === box]).toEqual([0, 5, true]);
-    box.remove();
+  it("selects the whole card when the clipboard is blocked", async () => {
+    const card = document.createElement("div");
+    card.innerHTML = "<p>one</p><p>two</p>";
+    document.body.append(card);
+    expect(await copyText("one\ntwo", card)).toBe("selected");
+    const range = window.getSelection()!.getRangeAt(0);
+    expect([range.startContainer, range.startOffset, range.endContainer, range.endOffset]).toEqual([card, 0, card, 2]);
+    card.remove();
   });
 });

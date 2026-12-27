@@ -1,23 +1,54 @@
-import { useMemo, useState } from 'react';
+import type { RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Preference } from '../core';
-import { AS_IS_TEXT, PREFERENCES, PREFERENCE_TEXT, REPORT, changedWords, combinationOf } from '../core';
+import { AS_IS_TEXT, PREFERENCES, PREFERENCE_TEXT, REPORT, changedWords, combinationOf, wordCount } from '../core';
 import type { TestState } from '../state-machine';
 import { isFull } from '../state-machine';
-import { EmailDraft } from './Email';
+import { EmailDraft, highlight } from './Email';
 import { InternSays } from './Intern';
 import { Disclosure, focusRing } from './ui';
 
 const FULL = 'Two notes is my limit! Take one off to swap it.';
+/** With a rewrite on screen, "this version" would mean the rewrite. */
+const PREFER_FIRST = 'I prefer the first draft';
 
-export function Feedback({ state, onToggle, onAsIs }: { state: TestState; onToggle: (p: Preference) => void; onAsIs: () => void }) {
+/** On a short screen the draft starts behind the action bar, so a tap would seem to do nothing. Scrolls just far enough to show the change. */
+function useRevealChange(draft: RefObject<HTMLElement>, bar: RefObject<HTMLElement>, key: string): void {
+  const shown = useRef(key);
+  useEffect(() => {
+    if (shown.current === key) return;
+    shown.current = key;
+    const card = draft.current;
+    if (!card || !bar.current) return;
+    const limit = getComputedStyle(bar.current).position === 'sticky' ? bar.current.getBoundingClientRect().top : window.innerHeight;
+    const mark = card.querySelector('mark')?.getClientRects()[0];
+    const top = card.getBoundingClientRect().top;
+    // The first changed line and a little after it, or the first lines of the email.
+    const wanted = mark ? mark.bottom + 64 : top + 200;
+    const by = Math.min(wanted - limit, top - 12);
+    if (by <= 0) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+  }, [bar, draft, key]);
+}
+
+export function Feedback({ state, onToggle, onAsIs, bar }: { state: TestState; onToggle: (p: Preference) => void; onAsIs: () => void; bar: RefObject<HTMLElement> }) {
   const { preferences, asIs } = state;
   const [refused, setRefused] = useState(false);
   const key = combinationOf(preferences);
   const original = REPORT.drafts.none;
   const text = REPORT.drafts[key];
-  const pieces = useMemo(() => (text === original ? undefined : changedWords(original, text)), [original, text]);
+  const rewritten = text !== original;
+  const pieces = useMemo(() => {
+    if (!rewritten) return undefined;
+    const all = changedWords(original, text);
+    // When the padding is simply cut, marking the one or two joining words would point at nothing.
+    return wordCount(all.filter((p) => p.changed).map((p) => p.text).join(' ')) > 3 ? all : undefined;
+  }, [original, rewritten, text]);
+  const draft = useRef<HTMLDivElement>(null);
+  useRevealChange(draft, bar, key);
   const says = refused ? FULL
     : asIs ? 'Thank you! I’ll keep this style.'
     : preferences.length ? `Got it: ${preferences.map((p) => PREFERENCE_TEXT[p].noted).join(', ')}.`
@@ -36,12 +67,12 @@ export function Feedback({ state, onToggle, onAsIs }: { state: TestState; onTogg
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:grid-cols-2">
           {PREFERENCES.map((p) => <Choice key={p} on={preferences.includes(p)} dim={isFull(state)} onClick={() => pick(p)}>{PREFERENCE_TEXT[p].label}</Choice>)}
         </div>
-        <Choice className="mt-2 w-full" on={asIs} onClick={() => { setRefused(false); onAsIs(); }}>{AS_IS_TEXT.label}</Choice>
+        <Choice className="mt-2 w-full" on={asIs} onClick={() => { setRefused(false); onAsIs(); }}>{rewritten ? PREFER_FIRST : AS_IS_TEXT.label}</Choice>
       </div>
-      <EmailDraft testId="draft" title={pieces ? 'New draft' : 'Your intern’s draft'} text={text} pieces={pieces} />
-      {pieces && (
+      <div ref={draft}><EmailDraft testId="draft" title={rewritten ? 'New draft' : 'Your intern’s draft'} text={text} before={rewritten ? wordCount(original) : undefined} pieces={pieces} /></div>
+      {rewritten && (
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground"><mark className="rounded-sm bg-primary/20 px-1 text-foreground">Highlighted</mark> words are new or moved. The facts are the same.</p>
+          <p className="text-sm text-muted-foreground">{pieces ? <><mark className={highlight}>Marked</mark> words are new or moved.</> : 'The padding is gone.'} The facts are the same.</p>
           <Disclosure summary="See the first draft again"><p className="whitespace-pre-line leading-relaxed text-foreground/85">{original}</p></Disclosure>
         </div>
       )}

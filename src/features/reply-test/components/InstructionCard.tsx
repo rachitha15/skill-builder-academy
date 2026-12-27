@@ -16,7 +16,7 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
   return (
     <>
       <ScreenHeading>Take your intern with you</ScreenHeading>
-      <InternSays pose="helpful">Copy this into the AI tool you use. It has your notes, plus some rules I should always follow.</InternSays>
+      <InternSays pose="helpful">Save this once in the AI tool you use. For each new email, just tell it the five things at the end.</InternSays>
       <Panel aria-label="Your instruction card" className="border-primary">
         <div ref={target} data-testid="card" className="leading-relaxed [overflow-wrap:anywhere]">
           {card.split('\n').map((line, i) => (

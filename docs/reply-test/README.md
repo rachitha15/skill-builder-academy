@@ -45,13 +45,13 @@ cd supabase/functions/reply-test && deno check index.ts
 | Screen | What happens |
 |---|---|
 | 1. Meet your AI intern | A situation, the facts, and a draft that is correct but padded. |
-| 2. What would you change before sending this? | Up to two of four preferences, or "I'm happy with this version". The email changes with each tap, and new words are highlighted. |
-| 3. Your intern remembered | A different email with different facts, written with and without the same preferences. One optional tap: which would you send? Either answer is fine. |
-| 4. Take your intern with you | A card to copy: their preferences, four rules and a brief to fill in. Short, closed guides for ChatGPT and Claude. |
+| 2. What would you change before sending this? | Up to two of four preferences, or "I'm happy with this version". The email changes with each tap, and new words are marked. |
+| 3. Your intern remembered | A different email with different facts, written with and without the same preferences. One optional tap, which can be changed: which would you send? Either answer is fine. |
+| 4. Take your intern with you | A card to copy: their preferences, four rules, and a list of what to tell the AI for each email. Short, closed guides for ChatGPT and Claude. |
 
 Someone who is happy with the first draft isn't told that feedback was remembered. They see the usual draft beside one with a single instruction added. If they prefer that one, its instruction goes on their card.
 
-Back, Forward and refresh work at every step. Taps are kept in `sessionStorage` under `untutorial-reply-test`, for that tab only, for up to 12 hours. Nothing is typed. The course keys in `localStorage` are never read or written.
+Back, Forward and refresh work at every step. Following a link to the page after finishing starts a new run. Taps are kept in `sessionStorage` under `untutorial-reply-test`, for that tab only, for up to 12 hours. Nothing is typed. The course keys in `localStorage` are never read or written.
 
 The page is `noindex`. The build writes `dist/reply-test/index.html` so link previews show this page's own title and description.
 
@@ -70,7 +70,7 @@ The page is `noindex`. The build writes `dist/reply-test/index.html` so link pre
 
 ## Changing an email
 
-Edit `tasks.ts` and run `npm test`. Every draft must state every fact, with the same numbers, times and certainty, and add none. The draft with no preferences must stay usable: if nobody could reasonably vote for it, the comparison is rigged.
+Edit `tasks.ts` and run `npm test`. The tests check each fact, number and promise, but they can't prove that nothing was added, so read each draft you change against the facts. Every draft must state every fact, with the same numbers, times and certainty, and add none. The draft with no preferences must stay usable: if nobody could reasonably vote for it, the comparison is rigged.
 
 ## The robot
 
@@ -103,7 +103,7 @@ One press makes at most two model calls, with no retry. The browser shows the bu
 | `REPLY_TEST_HASH_SECRET` | At least 32 random characters |
 | `REPLY_TEST_DAILY_LIVE_CALLS` | Total model calls per UTC day. Each press uses two. |
 
-Optional, with defaults: `REPLY_TEST_SESSION_MAX_LIVE_CALLS` (4), `REPLY_TEST_IP_HOURLY_LIVE_CALLS` (20), `REPLY_TEST_MODEL_TIMEOUT_MS` (12000), `REPLY_TEST_MAX_OUTPUT_TOKENS` (800), `REPLY_TEST_EFFORT` (`low`; `none` leaves it out), `REPLY_TEST_ALLOWED_ORIGINS` (exact extra origins, comma separated, for a preview site).
+Optional, with defaults: `REPLY_TEST_SESSION_MAX_LIVE_CALLS` (4), `REPLY_TEST_IP_HOURLY_LIVE_CALLS` (20), `REPLY_TEST_MODEL_TIMEOUT_MS` (12000, at most 13000 because the browser stops waiting after 20 seconds), `REPLY_TEST_MAX_OUTPUT_TOKENS` (800), `REPLY_TEST_EFFORT` (`low`; `none` leaves it out), `REPLY_TEST_ALLOWED_ORIGINS` (exact extra origins, comma separated, for a preview site).
 
 Set these with `supabase secrets set`. Never put them in `.env`: that file is committed, and `VITE_` values ship to the browser.
 
@@ -112,7 +112,7 @@ Set these with `supabase secrets set`. Never put them in `.env`: that file is co
 1. Read the provider's current limits and data terms ([Groq's limits](https://console.groq.com/docs/rate-limits)). Set the daily cap below the real free limit.
 2. Apply the migration, set the secrets, and deploy with `supabase functions deploy reply-test`. Merging this branch does none of these.
 3. Add the preview site to `REPLY_TEST_ALLOWED_ORIGINS`, and build it with `VITE_REPLY_TEST_LIVE_PROVIDER=groq`.
-4. Press the button for all ten sets of preferences and read every result.
+4. Press the button for all ten sets of preferences and read every result. That is 20 calls: set the daily cap above 20, raise `REPLY_TEST_IP_HOURLY_LIVE_CALLS`, and reload the page after every two presses.
 5. Watch the logs for `invalid_output`, `model_truncated` and `model_timeout`.
 
 ### Limits and failures
@@ -121,7 +121,7 @@ Each call first reserves a slot in Postgres against three limits at once: per da
 
 If the key is missing, a limit is reached, or the model times out, fails, returns broken JSON or fails the checks, the page says so and keeps the written examples.
 
-Both drafts are checked in the server and again in the browser: every fact present, no new numbers, days, reasons, commitments, links or placeholders. The checks work by pattern, so some invented detail could still pass. Read real results before turning this on for anyone else.
+Both drafts are checked in the server and again in the browser: every fact present, numbers in the right places, no new numbers, days, reasons, commitments, links or placeholders. The checks work by pattern, so a wrong or invented detail could still pass. Read real results before turning this on for anyone else.
 
 ## Privacy
 

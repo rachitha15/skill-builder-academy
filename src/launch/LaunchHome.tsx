@@ -15,7 +15,7 @@ const STEPS = [
 // Self-reported surveys. Keep the wording as narrow as each one's own question.
 const FACTS = [
   { figure: '25%', claim: 'of workers who use AI for work messages say their writing now sounds more generic', source: 'Omni Calculator', href: 'https://www.omnicalculator.com/reports/ai-personality-shift' },
-  { figure: '70%', claim: 'of people who use AI to communicate say it matters that the result sounds like them', source: 'Pipedrive (PDF, page 9)', href: 'https://www-cms.pipedriveassets.com/documents/AI-and-Humanity-at-Work.pdf#page=9' },
+  { figure: '70%', claim: 'of people who use AI to communicate say it’s at least somewhat important that the result sounds like them', source: 'Pipedrive (PDF, page 9)', href: 'https://www-cms.pipedriveassets.com/documents/AI-and-Humanity-at-Work.pdf#page=9' },
   { figure: '20%', claim: 'of workers say editing AI’s writing takes about as long as writing it themselves', source: 'Preply', href: 'https://preply.com/en/blog/ai-and-workplace-communication-survey/' },
 ];
 
@@ -71,7 +71,7 @@ export function LaunchHome() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted-foreground">From three 2026 surveys about messages at work. People described their own habits, so these aren’t figures for all email.</p>
+          <p className="mt-4 text-sm text-muted-foreground">From three surveys about messages at work. People described their own habits, so these aren’t figures for all email.</p>
         </section>
       </main>
     </LaunchShell>

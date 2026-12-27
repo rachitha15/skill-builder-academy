@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -25,22 +26,25 @@ function LaunchHead() {
   return null;
 }
 
+/** Around each downloaded page, not the whole site, so Back from a failed one still works. */
+const Download = ({ children }: { children: ReactNode }) => (
+  <LoadBoundary>
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>{children}</Suspense>
+  </LoadBoundary>
+);
+
 /** The whole site while VITE_LAUNCH_MODE=reply-test. See docs/reply-test/LAUNCH-MODE.md. */
 const LaunchApp = () => (
   <>
     <BrowserRouter>
       <LaunchHead />
-      <LoadBoundary>
-        <Suspense fallback={<div className="min-h-screen bg-background" />}>
-          <Routes>
-            <Route path="/" element={<LaunchHome />} />
-            <Route path="/reply-test" element={<ReplyTest />} />
-            <Route path="/course/*" element={<CoursesComingSoon />} />
-            <Route path="/survey" element={<Survey />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
-      </LoadBoundary>
+      <Routes>
+        <Route path="/" element={<LaunchHome />} />
+        <Route path="/reply-test" element={<Download key="reply-test"><ReplyTest /></Download>} />
+        <Route path="/course/*" element={<CoursesComingSoon />} />
+        <Route path="/survey" element={<Download key="survey"><Survey /></Download>} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
     </BrowserRouter>
     <Analytics />
   </>

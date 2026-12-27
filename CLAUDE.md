@@ -169,11 +169,11 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 
 - Page: `src/pages/ReplyTest.tsx` (lazy route in `App.tsx`); everything else in `src/features/reply-test/`
 - Emails, card, word highlighting, live-draft checks and prompts: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions
-- `tasks.ts` holds one hand-written draft per set of choices (11) for each of the two emails. Every draft keeps every fact and adds none; `src/test/reply-test/content.test.ts` checks this. The unedited draft is padded, never broken: both votes must stay reasonable
+- `tasks.ts` holds one hand-written draft per set of choices (11) for each of the two emails. Every draft keeps every fact and adds none. `src/test/reply-test/content.test.ts` checks the facts; a person must check that nothing was added. The unedited draft is padded, never broken: both votes must stay reasonable
 - Never say the AI was trained, fine-tuned or will remember outside this page. The effect comes from written instructions
 - sessionStorage key: `untutorial-reply-test` (taps only, tab only; never touches the two course keys)
 - Robot clips: `src/features/reply-test/assets/`. Silent animated pictures that play once, with stills for reduced motion. Nothing may wait for them
-- **No model by default.** The `reply-test` edge function (`/drafts`) and the `reply_test_counters` migration exist for one optional button. It needs `VITE_REPLY_TEST_LIVE_PROVIDER` plus every `REPLY_TEST_*` secret, a dedicated API key and a daily call cap. It sends choices, never text
+- **No model by default.** The `reply-test` edge function (`/drafts`) and the `reply_test_counters` migration exist for one optional button. It needs `VITE_REPLY_TEST_LIVE_PROVIDER` plus the required `REPLY_TEST_*` secrets listed in the README, including a dedicated API key and a daily call cap. It sends choices, never text
 - Bump `PROMPT_VERSION` in `prompts.ts` whenever a prompt or an instruction in `card.ts` changes
 - `vite.config.ts` writes `dist/reply-test/index.html` with this page's share text and `noindex`. To allow indexing, set `indexable` in `src/features/reply-test/page-meta.json`
 - Tests: `npm test`, plus `scripts/reply-test-e2e.mjs` in a browser

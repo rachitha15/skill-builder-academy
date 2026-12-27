@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 import type { Analytics } from "@/features/reply-test/analytics";
@@ -29,7 +29,7 @@ const toPayoff = (...picks: Preference[]) => {
   else click(AS_IS_TEXT.label);
   click("Give it a new email");
 };
-const toCard = (...picks: Preference[]) => { toPayoff(...picks); click("Skip"); };
+const toCard = (...picks: Preference[]) => { toPayoff(...picks); click("Get my instructions"); };
 /** The card as someone selecting it by hand would copy it. */
 const card = () => [...screen.getByTestId("card").children].map((line) => line.textContent).join("\n");
 
@@ -64,7 +64,7 @@ describe("the exercise", () => {
     // Reverse order: how someone taps must not matter.
     [...chosen(c)].reverse().forEach(tap);
     expect(draft()).toBe(REPORT.drafts[c]);
-    expect(document.querySelectorAll("[data-testid=draft] mark").length).toBeGreaterThan(0);
+    expect(document.querySelectorAll("[data-testid=draft] mark").length > 0).toBe(c !== "short");
     for (const p of PREFERENCES) expect(button(PREFERENCE_TEXT[p].label).getAttribute("aria-pressed")).toBe(String(chosen(c).includes(p)));
     click("Give it a new email");
     expect(heading()).toBe("Your intern remembered");
@@ -102,7 +102,9 @@ describe("the exercise", () => {
     mount();
     toFeedback();
     tap("short");
-    click(AS_IS_TEXT.label);
+    // "This version" would now mean the rewrite, so the button changes.
+    expect(screen.queryByRole("button", { name: AS_IS_TEXT.label })).toBeNull();
+    click("I prefer the first draft");
     expect(draft()).toBe(REPORT.drafts.none);
     expect(button(PREFERENCE_TEXT.short.label).getAttribute("aria-pressed")).toBe("false");
     expect(screen.getAllByRole("status")[0].textContent).toMatch(/keep this style/);
@@ -122,13 +124,40 @@ describe("the exercise", () => {
     click("Status first");
     expect(text()).toMatch(/add that instruction to your card/);
     click("Get my instructions");
-    expect(card()).toBe(buildCard(["status"]));
+    expect(card()).toBe(buildCard(["status"], true));
+    expect(card()).toContain(AS_IS_TEXT.instruction);
   });
 
-  it("accepts either vote, or none", () => {
+  it("shows the word count it replaces, and marks nothing when words were only cut", () => {
+    mount();
+    toFeedback();
+    tap("short");
+    expect(text()).toMatch(/39 words, was 77/);
+    expect(document.querySelector("mark")).toBeNull();
+    expect(text()).toMatch(/The padding is gone\. The facts are the same/);
+    tap("status");
+    expect(document.querySelectorAll("[data-testid=draft] mark").length).toBeGreaterThan(0);
+  });
+
+  it("someone who finished and follows a link back starts again; a refresh doesn't", () => {
+    mount();
+    toCard("short");
+    cleanup();
+    const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Link to="/reply-test">go</Link><Routes><Route path="/" element={null} /><Route path="/reply-test" element={<ReplyTest live={null} analytics={quiet} />} /></Routes></MemoryRouter>);
+    at("/reply-test");
+    expect(heading()).toBe("Take your intern with you");
+    cleanup();
+    at("/");
+    fireEvent.click(screen.getByText("go"));
+    expect(heading()).toBe("Meet your AI intern");
+  });
+
+  it("accepts either vote, a change of mind, or none", () => {
     mount();
     toPayoff("plain");
+    click("With feedback");
     click("Without it");
+    expect([button("With feedback"), button("Without it")].map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
     expect(text()).toMatch(/both work/);
     expect(text()).not.toMatch(/correct|wrong|right answer/i);
     click("Get my instructions");
@@ -143,7 +172,7 @@ describe("the exercise", () => {
   it("never says the AI itself was trained, and says where the effect comes from", () => {
     mount();
     toPayoff("formal");
-    expect(text()).toMatch(/AI itself didn’t change\. Your taps became written instructions/);
+    expect(text()).toMatch(/AI itself doesn’t change\. Your feedback is saved as written instructions/);
     expect(text()).toMatch(/Both drafts are examples we wrote in advance\. No live AI/);
     expect(text()).not.toMatch(/fine-tun|learned your|retrain/i);
   });
@@ -228,7 +257,7 @@ describe("the optional live comparison", () => {
     click(LIVE);
     fireEvent.click(button("Writing…"));
     expect(live.write).toHaveBeenCalledTimes(1);
-    click("Skip");
+    click("Get my instructions");
     expect(heading()).toBe("Take your intern with you");
     expect(live.write.mock.calls[0][2].aborted).toBe(true);
     await act(async () => finish({ without: WITHOUT, with: WITH }));
@@ -259,10 +288,17 @@ describe("events", () => {
     await waitFor(() => expect(heading()).toMatch(/What would you change/));
     click("Give it a new email");
     click("With feedback");
+    click("With feedback");
     click("Get my instructions");
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("blocked")).mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    await act(async () => click("Copy my instructions"));
+    expect(transport.mock.calls.at(-1)![0], "a blocked copy isn't counted").toBe("preference_vote");
+    await act(async () => click("Copy my instructions"));
     click("A little");
     expect(screen.queryByText("Was this useful?")).toBeNull();
-    expect(transport.mock.calls.map(([name]) => name)).toEqual(["start", "feedback_selected", "first_rewrite_seen", "feedback_selected", "transfer_seen", "preference_vote", "usefulness_rated"]);
+    expect(transport.mock.calls.map(([name]) => name)).toEqual(["start", "feedback_selected", "first_rewrite_seen", "feedback_selected", "transfer_seen", "preference_vote", "instructions_copied", "usefulness_rated"]);
     expect(transport.mock.calls.find(([name]) => name === "preference_vote")![1]).toEqual({ schemaVersion: 3, vote: "with", choices: "status+short" });
     expect(JSON.stringify(transport.mock.calls)).not.toMatch(/Maya|Daniel|Finance|laptop/);
   });

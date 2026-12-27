@@ -8,6 +8,9 @@ import { hasSavedCourse } from "@/launch/CoursesComingSoon";
 import { parseLaunchMode } from "@/launch/launch-mode";
 import { renderLaunchHtml } from "@/launch/launch-site";
 
+// jsdom has no canvas for the certificate pages to draw on.
+vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
+
 const COURSE_URLS = [
   "/course", "/course/", "/Course/Skills", "/course/skills", "/course/skills/1", "/course/skills/7", "/course/module/2", "/course/complete",
   "/course/lenny", "/course/lenny/1", "/course/lenny/6", "/course/lenny/complete", "/course/anything/else?x=1#y",
@@ -130,7 +133,11 @@ describe("full mode", () => {
     ["/course/skills", /Build Your First Claude Skill/, "/course/skills"],
     ["/course/skills/1", /Module 1/, "/course/skills/1"],
     ["/course/module/1", /Module 1/, "/course/skills/1"],
+    ["/course/complete", /You built your first Claude Skill/, "/course/complete"],
     ["/course/lenny", /Build a PM Playbook/, "/course/lenny"],
+    // With no topic chosen, a mission sends you to choose one.
+    ["/course/lenny/1", /Build a PM Playbook/, "/course/lenny"],
+    ["/course/lenny/complete", /You built your first AI playbook/, "/course/lenny/complete"],
   ])("%s is the original page", async (url, text, address) => {
     visit(FullApp, url);
     await waitFor(() => expect(document.getElementById("root")?.textContent ?? document.body.textContent).toMatch(text));

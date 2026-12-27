@@ -4,7 +4,7 @@ import type { Analytics } from './analytics';
 import { choiceLabel, durationBucket, sourceFrom } from './analytics';
 import type { Preference } from './core';
 import type { Vote } from './state-machine';
-import { createInitialState, hasFeedback, isFull, loadState, reachable, reducer, saveState, screenAt } from './state-machine';
+import { CARD, createInitialState, hasFeedback, isFull, loadState, reachable, reducer, saveState, screenAt } from './state-machine';
 
 interface HistoryState {
   /** Position this entry shows. */
@@ -15,13 +15,17 @@ interface HistoryState {
 }
 
 export function useReplyTest(analytics: Analytics) {
-  const [state, dispatch] = useReducer(reducer, undefined, () => loadState() ?? createInitialState());
+  const navigationType = useNavigationType();
+  const [state, dispatch] = useReducer(reducer, undefined, () => {
+    const saved = loadState();
+    // Someone who finished and then follows a link here wants to start again, not to see their old card.
+    return saved && !(navigationType === 'PUSH' && saved.position === CARD) ? saved : createInitialState();
+  });
   const latest = useRef(state);
   latest.current = state;
 
   const location = useLocation();
   const navigate = useNavigate();
-  const navigationType = useNavigationType();
   const history = useMemo(() => (location.state ?? {}) as HistoryState, [location.state]);
   const { position } = state;
   const screen = screenAt(position);
@@ -119,7 +123,7 @@ export function useReplyTest(analytics: Analytics) {
   }, [analytics]);
   const vote = useCallback(
     (choice: Vote) => {
-      analytics.track('preference_vote', { vote: choice, choices: choiceLabel(latest.current) });
+      if (choice !== latest.current.vote) analytics.track('preference_vote', { vote: choice, choices: choiceLabel(latest.current) });
       dispatch({ type: 'VOTE', vote: choice });
     },
     [analytics],

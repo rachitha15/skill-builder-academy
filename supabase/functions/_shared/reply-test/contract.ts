@@ -3,8 +3,6 @@
 // Everything in this folder is runtime-neutral: the browser bundle, Vitest and the
 // Supabase edge function (Deno) all import the same files. Keep it free of React,
 // Deno and Node APIs, and use explicit ".ts" extensions so Deno can resolve it.
-import { z } from "zod";
-
 /** In the order they are shown and applied. */
 export const PREFERENCES = ["status", "short", "plain", "formal"] as const;
 export type Preference = (typeof PREFERENCES)[number];
@@ -35,13 +33,6 @@ export interface DraftRequest {
   provider: Provider;
   preferences: Preference[];
 }
-export const draftRequestSchema = z
-  .object({
-    sessionId: z.string().uuid(),
-    provider: z.enum(PROVIDERS),
-    preferences: z.array(z.enum(PREFERENCES)).min(1).max(MAX_PREFERENCES).refine((p) => new Set(p).size === p.length),
-  })
-  .strict();
 
 /** The same task, facts and model twice. Only the instructions differ. */
 export interface DraftPair {
@@ -51,13 +42,6 @@ export interface DraftPair {
 export interface DraftResponse extends DraftPair {
   provider: Provider;
 }
-export const draftResponseSchema = z
-  .object({
-    provider: z.enum(PROVIDERS),
-    without: z.string().min(1).max(LIMITS.draft),
-    with: z.string().min(1).max(LIMITS.draft),
-  })
-  .strict();
 
 export const ERROR_CODES = ["INVALID_INPUT", "RATE_LIMITED", "TEMPORARY_UNAVAILABLE", "INTERNAL_ERROR"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

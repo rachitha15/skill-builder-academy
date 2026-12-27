@@ -21,11 +21,11 @@ const STEP_NAMES = ['Meet your intern', 'Give feedback', 'Give it a new email', 
 export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analytics: Analytics }) {
   const test = useReplyTest(analytics);
   const { state, screen } = test;
-  const { position, asIs, vote } = state;
+  const { position, asIs } = state;
   const main = useRef<HTMLElement>(null);
   const cardText = useRef<HTMLDivElement>(null);
   const [sessionId] = useState(newId);
-  const card = buildCard(cardPreferences(state));
+  const card = buildCard(cardPreferences(state), asIs);
   usePreloadedPoses();
 
   // New screen: start at the top and tell screen readers where they are.
@@ -40,31 +40,20 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
     main.current?.querySelector<HTMLElement>('[data-screen-heading]')?.focus({ preventScroll: true });
   }, [view]);
 
-  // Buttons change under the finger, so the second tap of a double tap could choose or skip
-  // something on the new screen. Ignore the pointer briefly after each change.
-  const stage = `${view}:${vote !== null}`;
+  // The next screen's button lands under the finger, so the second tap of a double tap could
+  // skip it. Ignore the pointer briefly after each change.
   const [settling, setSettling] = useState(false);
-  const settledAt = useRef(stage);
+  const settledAt = useRef(view);
   useLayoutEffect(() => {
-    if (settledAt.current === stage) return;
-    settledAt.current = stage;
+    if (settledAt.current === view) return;
+    settledAt.current = view;
     setSettling(true);
     const timer = setTimeout(() => setSettling(false), 450);
     return () => clearTimeout(timer);
-  }, [stage]);
+  }, [view]);
 
   const bar = useRef<HTMLDivElement>(null);
   useStickyBarClearance(bar);
-
-  // The vote buttons disappear once used, so hand their focus to what replaces them.
-  const afterVote = useRef<HTMLDivElement>(null);
-  const cast = (choice: 'with' | 'without') => {
-    test.vote(choice);
-    requestAnimationFrame(() => afterVote.current?.focus({ preventScroll: true }));
-  };
-  const reaction = asIs
-    ? vote === 'with' ? 'Then I’ll add that instruction to your card.' : 'Then your card says to keep that style.'
-    : vote === 'with' ? 'Then your card is ready to use.' : 'Fair enough, both work. You can still change your feedback.';
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
@@ -88,8 +77,8 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
         <p className="sr-only">Step {position + 1} of 4: {STEP_NAMES[position]}</p>
 
         {screen === 'meet' && <Meet />}
-        {screen === 'feedback' && <Feedback key={state.startedAt} state={state} onToggle={test.toggle} onAsIs={test.toggleAsIs} />}
-        {screen === 'payoff' && <Payoff state={state} live={live} sessionId={sessionId} />}
+        {screen === 'feedback' && <Feedback key={state.startedAt} state={state} onToggle={test.toggle} onAsIs={test.toggleAsIs} bar={bar} />}
+        {screen === 'payoff' && <Payoff state={state} onVote={test.vote} live={live} sessionId={sessionId} />}
         {screen === 'card' && <InstructionCard card={card} target={cardText} analytics={analytics} />}
       </main>
 
@@ -105,23 +94,8 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
           {screen === 'feedback' && (hasFeedback(state)
             ? <Next onClick={test.next}>Give it a new email</Next>
             : <button type="button" disabled className={wide}>Pick one to continue</button>)}
-          {screen === 'payoff' && (vote === null ? (
-            <div role="group" aria-labelledby="vote" className="min-w-0 flex-1 basis-40">
-              <p id="vote" className="mb-2 flex flex-wrap items-center justify-between gap-x-3 font-semibold">Which would you send?
-                <button type="button" onClick={test.next} className={cn('-my-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded text-sm font-normal text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>Skip</button>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => cast('with')}>{asIs ? 'Status first' : 'With feedback'}</button>
-                <button type="button" className={cn(secondaryButton, 'min-h-12 flex-1')} onClick={() => cast('without')}>{asIs ? 'Usual style' : 'Without it'}</button>
-              </div>
-            </div>
-          ) : (
-            <div ref={afterVote} tabIndex={-1} className="min-w-0 flex-1 basis-40 outline-none">
-              <p role="status" className="mb-2 text-sm">{reaction}</p>
-              <Next className="w-full" onClick={test.next}>Get my instructions</Next>
-            </div>
-          ))}
-          {screen === 'card' && <CopyButton primary className="min-w-0 flex-1 basis-40" text={card} target={cardText} label="Copy my instructions" onCopied={() => analytics.track('instructions_copied')} />}
+          {screen === 'payoff' && <Next onClick={test.next}>Get my instructions</Next>}
+          {screen === 'card' && <CopyButton className="min-w-0 flex-1 basis-40" text={card} target={cardText} label="Copy my instructions" onCopied={() => analytics.track('instructions_copied')} />}
         </div>
       </div>
     </div>
@@ -130,9 +104,9 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
 
 const wide = cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words');
 
-function Next({ onClick, children, className }: { onClick: () => void; children: string; className?: string }) {
+function Next({ onClick, children }: { onClick: () => void; children: string }) {
   return (
-    <button type="button" onClick={onClick} className={cn(wide, className)}>
+    <button type="button" onClick={onClick} className={wide}>
       {children} <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
     </button>
   );

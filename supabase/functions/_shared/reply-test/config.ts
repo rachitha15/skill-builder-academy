@@ -64,7 +64,8 @@ export function readConfig(env: (name: string) => string | undefined): ServerCon
     dailyLimit: need("REPLY_TEST_DAILY_LIVE_CALLS", daily ? daily : null),
     sessionLimit: need("REPLY_TEST_SESSION_MAX_LIVE_CALLS", integer(get("REPLY_TEST_SESSION_MAX_LIVE_CALLS"), 4, 2, 10)),
     ipHourlyLimit: need("REPLY_TEST_IP_HOURLY_LIVE_CALLS", integer(get("REPLY_TEST_IP_HOURLY_LIVE_CALLS"), 20, 2, 1_000)),
-    timeoutMs: need("REPLY_TEST_MODEL_TIMEOUT_MS", integer(get("REPLY_TEST_MODEL_TIMEOUT_MS"), 12_000, 1_000, 30_000)),
+    // The browser gives up after 20 seconds, and the two limit checks can take 6 of them.
+    timeoutMs: need("REPLY_TEST_MODEL_TIMEOUT_MS", integer(get("REPLY_TEST_MODEL_TIMEOUT_MS"), 12_000, 1_000, 13_000)),
     maxOutputTokens: need("REPLY_TEST_MAX_OUTPUT_TOKENS", integer(get("REPLY_TEST_MAX_OUTPUT_TOKENS"), 800, 200, 4_000)),
     // Injected by Supabase. Used only for the shared limiter.
     supabaseUrl: need("SUPABASE_URL", get("SUPABASE_URL")),

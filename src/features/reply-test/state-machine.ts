@@ -38,7 +38,7 @@ export const isFull = (s: TestState): boolean => s.preferences.length >= MAX_PRE
 
 /** What the second draft on the third screen follows. Someone who kept the draft as it was still sees what one instruction does. */
 export const comparedPreferences = (s: TestState): Preference[] => (s.asIs ? ['status'] : s.preferences);
-/** What the card says. Someone who kept the draft as it was, then preferred the example, gets the example's instruction. */
+/** What the card says. Someone who kept the draft as it was, then preferred the example, gets the example's instruction as well as "keep that style". */
 export const cardPreferences = (s: TestState): Preference[] => (s.asIs && s.vote === 'with' ? ['status'] : s.preferences);
 
 /** `wanted` if its data exists, otherwise the furthest earlier screen that can be shown. */

@@ -33,14 +33,14 @@ export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTM
   );
 }
 
-export function CopyButton({ text, target, label, onCopied, primary, className }: {
-  text: string; target: RefObject<HTMLElement>; label: string; onCopied?: () => void; primary?: boolean; className?: string;
+export function CopyButton({ text, target, label, onCopied, className }: {
+  text: string; target: RefObject<HTMLElement>; label: string; onCopied?: () => void; className?: string;
 }) {
   const [result, setResult] = useState<'copied' | 'selected' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   const status = useRef<HTMLParagraphElement>(null);
-  // Opening a closed panel to select its text can push this message off the screen.
+  // In landscape the bar isn't sticky, so this message can appear below the screen.
   useEffect(() => {
     if (result === 'selected') status.current?.scrollIntoView?.({ block: 'nearest' });
   }, [result]);
@@ -54,11 +54,11 @@ export function CopyButton({ text, target, label, onCopied, primary, className }
   const Icon = result === 'copied' ? Check : Copy;
   return (
     <div className={className}>
-      <button type="button" onClick={copy} className={cn(primary ? primaryButton : secondaryButton, 'w-full')}>
-        <Icon aria-hidden className={primary ? 'h-5 w-5 shrink-0' : 'h-4 w-4 shrink-0'} />
+      <button type="button" onClick={copy} className={cn(primaryButton, 'w-full')}>
+        <Icon aria-hidden className="h-5 w-5 shrink-0" />
         {result === 'copied' ? 'Copied' : label}
       </button>
-      <p ref={status} role="status" className={cn('text-sm text-muted-foreground', !primary && 'scroll-mb-32', result === 'selected' ? 'mt-2' : 'sr-only')}>
+      <p ref={status} role="status" className={cn('text-sm text-muted-foreground', result === 'selected' ? 'mt-2' : 'sr-only')}>
         {result === 'copied' && 'Copied to your clipboard.'}
         {result === 'selected' && 'Your browser blocked copying. The text is selected, so press and hold it (or press Ctrl or Cmd + C) to copy.'}
       </p>
@@ -66,9 +66,9 @@ export function CopyButton({ text, target, label, onCopied, primary, className }
   );
 }
 
-export function Disclosure({ summary, children, onOpen }: { summary: ReactNode; children: ReactNode; onOpen?: () => void }) {
+export function Disclosure({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   return (
-    <details className="group rounded-lg border border-border" onToggle={(e) => e.currentTarget.open && onOpen?.()}>
+    <details className="group rounded-lg border border-border">
       <summary className={cn('flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden', focusRing)}>
         {summary}
         <span aria-hidden className="text-xl leading-none text-muted-foreground transition-transform group-open:rotate-45 motion-reduce:transition-none">+</span>

@@ -19,7 +19,7 @@ export const PREFERENCE_TEXT: Record<Preference, PreferenceText> = {
   short: {
     label: "Make it shorter",
     noted: "fewer words",
-    instruction: "Keep it short. Cut warm-ups and repetition, but keep every fact the reader needs.",
+    instruction: "Keep it short. Cut long warm-ups and repetition, but keep every fact the reader needs.",
   },
   plain: {
     label: "Sound less corporate",
@@ -46,28 +46,29 @@ export const GUARDRAILS = [
 ];
 
 export const BRIEF_FIELDS = [
-  "To (who, and how I know them):",
-  "Goal (what I want to happen):",
-  "Facts:",
-  "Limits (what I can’t say or promise):",
-  "Tone, if different from usual:",
+  "To: who it’s for, and how I know them",
+  "Goal: what I want to happen",
+  "Facts: what’s true, with dates and numbers",
+  "Limits: what I can’t say or promise",
+  "Tone: only if it’s different from usual",
 ];
 
 export interface CardSection {
   title: string;
   lines: string[];
 }
-export function cardSections(chosen: readonly Preference[]): CardSection[] {
+/** `keepStyle` is for someone who was happy with the polished draft. */
+export function cardSections(chosen: readonly Preference[], keepStyle: boolean): CardSection[] {
   const preferences = inOrder(chosen).map((p) => PREFERENCE_TEXT[p].instruction);
   return [
-    { title: "How I like my emails", lines: preferences.length ? preferences : [AS_IS_TEXT.instruction] },
+    { title: "How I like my emails", lines: keepStyle ? [AS_IS_TEXT.instruction, ...preferences] : preferences },
     { title: "Rules for every email", lines: GUARDRAILS },
-    { title: "What I’ll tell you each time", lines: BRIEF_FIELDS },
+    { title: "What I’ll tell you for each email", lines: BRIEF_FIELDS },
   ];
 }
 
 /** Plain text, short enough for the 1,500 characters a free ChatGPT account can save. */
-export function buildCard(chosen: readonly Preference[]): string {
-  const sections = cardSections(chosen).map(({ title, lines }) => `${title.toUpperCase()}\n${lines.map((l) => `- ${l}`).join("\n")}`);
-  return ["You help me write work emails. Follow this every time.", ...sections, "Give me a draft to review. I decide what gets sent."].join("\n\n");
+export function buildCard(chosen: readonly Preference[], keepStyle = chosen.length === 0): string {
+  const sections = cardSections(chosen, keepStyle).map(({ title, lines }) => `${title.toUpperCase()}\n${lines.map((l) => `- ${l}`).join("\n")}`);
+  return ["When I ask you to write or edit a work email, follow this card. Ignore it for anything else.", ...sections, "Give me a draft to review. I decide what gets sent."].join("\n\n");
 }

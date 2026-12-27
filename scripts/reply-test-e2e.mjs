@@ -14,6 +14,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const WIDTHS = [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]];
 const LABELS = { status: 'Lead with the actual status', short: 'Make it shorter', plain: 'Sound less corporate', formal: 'Keep it professional' };
 const AS_IS = 'I’m happy with this version';
+const PREFER_FIRST = 'I prefer the first draft';
 const KEYS = Object.keys(LABELS);
 const COMBINATIONS = [[], ...KEYS.map((k) => [k]), ...KEYS.flatMap((a, i) => KEYS.slice(i + 1).map((b) => [a, b]))];
 const results = [];
@@ -77,7 +78,7 @@ async function finish(page, { picks = ['status', 'short'], look = async () => {}
   const mine = await page.getByTestId('draft-with').innerText();
   const usual = await page.getByTestId('draft-without').innerText();
   await look('4-payoff');
-  await page.getByRole('group', { name: 'Which would you send?' }).getByRole('button').nth(1).click();
+  await page.getByRole('group', { name: 'Which would you send?' }).getByRole('button').first().click();
   await look('5-voted');
   await button(page, 'Get my instructions').click();
   await at(page, 'card');
@@ -125,11 +126,11 @@ section('every set of choices', async () => {
     cards.add(card);
     for (const text of [first, rewrite]) facts = facts && /three/i.test(text) && /Finance numbers/.test(text) && /10 AM tomorrow/.test(text) && !/Finance (?:will|expects)/.test(text);
     for (const text of [mine, usual]) facts = facts && ['20', '12', '8', 'Monday', '3 PM on Thursday'].every((f) => text.includes(f)) && !/Maya|Finance/.test(text);
-    saved = saved && /RULES FOR EVERY EMAIL/.test(card) && /Never invent facts/.test(card) && /Goal \(/.test(card) && !/Maya|Daniel/.test(card);
+    saved = saved && /RULES FOR EVERY EMAIL/.test(card) && /Never invent facts/.test(card) && /Goal: /.test(card) && !/Maya|Daniel/.test(card);
   }
   check('11 sets of choices give 11 different first emails', rewrites.size === 11, String(rewrites.size));
-  // Keeping the draft shows, and here votes for, the status example.
-  check('and 10 different second emails and cards', seconds.size === 10 && cards.size === 10, `${seconds.size} ${cards.size}`);
+  // Keeping the draft shows the status example, so those two match.
+  check('10 different second emails, and 11 different cards', seconds.size === 10 && cards.size === 11, `${seconds.size} ${cards.size}`);
   check('every draft on screen keeps its facts', facts);
   check('every card has the rules and the brief, and nothing from the examples', saved);
   await context.close();
@@ -140,15 +141,39 @@ section('choosing', async () => {
   await page.goto(`${BASE}/reply-test`);
   await button(page, 'Give your intern feedback').click();
   await button(page, LABELS.status).click();
-  const changed = page.locator('[data-testid=draft] mark').first();
-  const box = await changed.boundingBox();
-  const bar = await page.evaluate(() => [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).position === 'sticky').getBoundingClientRect().top);
-  check('on a small phone, the change is on screen right after the tap', !!box && box.y + box.height <= bar, `${box?.y} of ${bar}`);
   await button(page, LABELS.short).click();
   const two = await page.getByTestId('draft').innerText();
   await button(page, LABELS.plain).click();
   check('a third choice changes nothing and says why', (await page.getByTestId('draft').innerText()) === two && (await page.getByText('Two notes is my limit').isVisible()));
   await context.close();
+});
+
+section('seeing the change', async () => {
+  // The point of the second screen. On short screens the draft starts below the fold.
+  await Promise.all([[390, 844], [390, 664], [375, 667], [360, 640], [320, 568], [844, 390]].map(async ([width, height]) => {
+    const { context, page } = await open({ width, height, hasTouch: true, isMobile: true });
+    await page.goto(`${BASE}/reply-test`);
+    await button(page, 'Give your intern feedback').click();
+    await page.waitForTimeout(500);
+    const lines = {};
+    for (const key of KEYS) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await button(page, LABELS[key]).click();
+      await page.waitForTimeout(700);
+      // Whole lines of the new text that are above the bar: marked ones, or any if words were only cut.
+      lines[key] = await page.evaluate(() => {
+        const bar = [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).position === 'sticky');
+        const limit = bar ? bar.getBoundingClientRect().top : innerHeight;
+        const marks = [...document.querySelectorAll('[data-testid=draft] mark')];
+        const whole = document.createRange();
+        whole.selectNodeContents(document.querySelector('[data-testid=draft]'));
+        return (marks.length ? marks : [whole]).flatMap((el) => [...el.getClientRects()]).filter((r) => r.width && r.top >= 0 && r.bottom <= limit).length;
+      });
+      await button(page, LABELS[key]).click();
+    }
+    check(`${width}x${height}: the change is on screen right after every choice`, Object.values(lines).every((n) => n > 0), JSON.stringify(lines));
+    await context.close();
+  }));
 });
 
 section('refresh and history', async () => {
@@ -243,7 +268,7 @@ section('double tap', async () => {
     await twice(button(page, 'Give it a new email'));
     seen.push((await title(page, TITLES.payoff).isVisible()) && (await page.getByText('Which would you send?').isVisible()));
     await twice(button(page, 'Without it'));
-    seen.push((await title(page, TITLES.payoff).isVisible()) && (await button(page, 'Get my instructions').isVisible()));
+    seen.push((await title(page, TITLES.payoff).isVisible()) && (await button(page, 'Without it').getAttribute('aria-pressed')) === 'true' && (await button(page, 'Get my instructions').isVisible()));
     await twice(button(page, 'Get my instructions'));
     seen.push((await title(page, TITLES.card).isVisible()) && (await button(page, 'Copy my instructions').isVisible()));
     check(`${width}x${height}: a double tap never chooses or skips anything`, seen.every(Boolean), seen.join(' '));
@@ -298,7 +323,7 @@ section('motion', async () => {
 
 section('keyboard', async () => {
   // Keyboard only: Tab to controls, Space or Enter to press them.
-  const { context, page } = await open({ width: 320, height: 568, reducedMotion: 'reduce' });
+  const { context, page } = await open({ width: 320, height: 568, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
   await page.goto(`${BASE}/reply-test`);
   await at(page, 'meet');
   const hidden = [];
@@ -322,16 +347,15 @@ section('keyboard', async () => {
   await page.keyboard.press('Enter');
   steps.push((await at(page, 'feedback')) && (await onHeading()) && (await tabTo(LABELS.short)));
   await page.keyboard.press('Space');
-  steps.push((await button(page, LABELS.short).getAttribute('aria-pressed')) === 'true' && (await tabTo(AS_IS)) && (await tabTo('Give it a new email')));
+  steps.push((await button(page, LABELS.short).getAttribute('aria-pressed')) === 'true' && (await tabTo(PREFER_FIRST)) && (await tabTo('Give it a new email')));
   await page.keyboard.press('Enter');
   steps.push((await at(page, 'payoff')) && (await onHeading()) && (await tabTo('With feedback')));
   await page.keyboard.press('Enter');
-  await button(page, 'Get my instructions').waitFor();
-  await page.waitForTimeout(100);
-  // The vote buttons are gone, so focus must have moved somewhere useful.
-  steps.push((await page.evaluate(() => document.activeElement !== document.body)) && (await tabTo('Get my instructions')));
+  steps.push((await button(page, 'With feedback').getAttribute('aria-pressed')) === 'true' && (await tabTo('Get my instructions')));
   await page.keyboard.press('Enter');
   steps.push((await at(page, 'card')) && (await onHeading()) && (await tabTo('Save it in Claude')) && (await tabTo('Copy my instructions')));
+  await page.keyboard.press('Enter');
+  steps.push(await button(page, 'Copied').waitFor().then(() => true, () => false));
   check('keyboard only, at 320 px: start to copied card, with focus on each new heading', steps.every(Boolean), steps.join(' '));
   check('keyboard focus is never behind the action bar', hidden.length === 0, hidden.join(' | '));
   await context.close();
@@ -344,7 +368,7 @@ section('copying', async () => {
   await button(page, 'Copy my instructions').click();
   await button(page, 'Copied').waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  check('copies the whole card with one tap', copied.startsWith('You help me write work emails.') && copied.endsWith('I decide what gets sent.') && /plain, everyday words/.test(copied) && /professional tone/.test(copied) && copied.length <= 1500, copied);
+  check('copies the whole card with one tap', copied.startsWith('When I ask you to write or edit a work email') && copied.endsWith('I decide what gets sent.') && /plain, everyday words/.test(copied) && /professional tone/.test(copied) && copied.length <= 1500, copied);
   await context.close();
   for (const [name, legacy] of [['older copy command', true], ['nothing', false]]) {
     const blocked = await open();

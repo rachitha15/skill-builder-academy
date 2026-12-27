@@ -7,7 +7,7 @@ import { inOrder } from "./contract.ts";
 import { GUARDRAILS, PREFERENCE_TEXT } from "./card.ts";
 import { LAPTOPS } from "./tasks.ts";
 
-export const PROMPT_VERSION = "drafts-v3";
+export const PROMPT_VERSION = "drafts-v4";
 
 const BASE = `You write one work email for the user. Return JSON with one field, "email": plain text with a greeting, the body and a sign-off without a name. No lists, links, markdown or placeholders.
 

@@ -30,13 +30,14 @@ describe("every set of choices", () => {
   });
 
   it.each(all(REPORT))("report, %s: keeps every fact, and promises only the update", (_c, text) => {
-    expect(text).toMatch(/\bthree\b/i);
+    expect(text).toMatch(/\bthree of the four (?:report )?sections are (?:now )?(?:complete|done)\b/i);
     expect(text).toMatch(/Finance numbers (?:do not|don’t) (?:reconcile|match)/);
     expect(text).toMatch(/conclusion (?:cannot be confirmed)|(?:can’t|cannot|unable to) confirm (?:the conclusion|it\b)/);
     expect(text).toMatch(/I (?:will|’ll)|I’ll/);
     expect(text).toMatch(/by 10 AM tomorrow/);
     // One time, one promise, and nothing about when Finance will be done.
     expect(text.match(/\d+/g)).toEqual(["10"]);
+    expect(text.match(/\b(?:one|two|three|four|five|six|half|most|all)\b/gi)).toHaveLength(2);
     expect(text.match(/\bwill\b|’ll\b/g)).toHaveLength(1);
     expect(text).not.toMatch(/soon|shortly|nearly|almost|on track|working with|should be|expect|because of|error|delay/i);
     // It tells Maya where things stand. Nothing asks her to act.
@@ -47,6 +48,8 @@ describe("every set of choices", () => {
   it.each(all(LAPTOPS))("laptops, %s: passes the same check a live draft has to pass", (_c, text) => {
     expect(checkDraft(text)).toEqual({ ok: true, value: text });
     expect(text.match(/\?|I would be grateful if/g), "one request").toHaveLength(1);
+    // The time is when Daniel must answer, not when the laptops must arrive.
+    expect(text).toMatch(/(?:confirm|tell me|let me know) by 3 PM on Thursday when [^.?]* arrive/);
   });
 
   it.each(COMBINATIONS.filter((c) => c !== "none"))("%s: each choice does what it says, on both emails", (c) => {
@@ -121,9 +124,14 @@ describe("the instruction card", () => {
     expect(card).not.toMatch(/Maya|Daniel|Finance|laptop|report/i);
     expect(card).toMatch(/I decide what gets sent\.$/);
   });
+  it("keeps the style and adds the instruction for someone who liked the draft, then preferred the example", () => {
+    const card = buildCard(["status"], true);
+    for (const line of [AS_IS_TEXT.instruction, PREFERENCE_TEXT.status.instruction]) expect(card).toContain(line);
+  });
   it("asks for everything a brief needs, and holds the four rules", () => {
     const card = buildCard(["status"]);
-    for (const needed of [/To \(who/, /Goal/, /Facts/, /Limits/, /Tone/, /Never invent facts, dates, reasons or promises/, /ask me before you write/, /Keep my meaning/, /If not, don’t add a request/]) expect(card).toMatch(needed);
+    expect(card).toMatch(/^When I ask you to write or edit a work email, follow this card\. Ignore it for anything else\./);
+    for (const needed of [/- To: who/, /- Goal: /, /- Facts: /, /- Limits: /, /- Tone: /, /Never invent facts, dates, reasons or promises/, /ask me before you write/, /Keep my meaning/, /If not, don’t add a request/]) expect(card).toMatch(needed);
   });
 });
 
@@ -139,6 +147,14 @@ describe("checking a live draft", () => {
     ["a threat", `${good} Otherwise we will cancel the order.`, "invented"],
     ["a promise by the writer", good.replace("Our new", "We will collect them ourselves. Our new"), "commitment"],
     ["no request", good.replace(/Could you[^?]*\?/, "The other 8 are missing. 3 PM on Thursday is the deadline."), "missing_request"],
+    ["swapped quantities", "Hi Daniel,\n\nWe ordered 20 laptops and 8 arrived today, leaving 12 outstanding. Could you confirm by 3 PM on Thursday when the rest will arrive? Our new hires start on Monday.", "wrong_number"],
+    ["another swap", good.replace("Only 12 of the 20 laptops we ordered", "Only 8 of the 20 laptops we ordered").replace("other 8", "other 12"), "wrong_number"],
+    ["the wrong order size", good.replace("Only 12 of the 20 laptops we ordered arrived", "Of the 12 laptops we ordered, 20 arrived"), "wrong_number"],
+    ["20 new hires", good.replace("Our new hires", "Our 20 new hires"), "wrong_number"],
+    ["hires who don't start", good.replace("start on Monday", "do not start on Monday"), "wrong_number"],
+    ["Thursday as the delivery day", good.replace(/Could you[^?]*\?/, "Please deliver the other 8 by 3 PM on Thursday, and confirm the date."), "wrong_deadline"],
+    ["an unclear deadline", good.replace(/Could you[^?]*\?/, "Could you confirm when the other 8 will arrive by 3 PM on Thursday?"), "wrong_deadline"],
+    ["an invented payment", `${good} We have already paid in full.`, "invented"],
     ["no start date", good.replace("Our new hires start on Monday.", ""), "missing_start"],
     ["markdown", `**${good}**`, "markup"],
     ["a placeholder", `${good}\n[Your name]`, "markup"],
@@ -149,6 +165,14 @@ describe("checking a live draft", () => {
     expect(result.ok === false && result.issues).toContain(issue);
   });
   it.each([null, 5, {}, ""])("refuses %j", (raw) => expect(checkDraft(raw).ok).toBe(false));
+  it.each([
+    "Could you confirm a delivery date for the remaining 8 by 3 PM on Thursday so we can plan?",
+    "We need a delivery date for the other 8 by 3 PM on Thursday.",
+    "When will the other 8 arrive? Please reply by 3 PM on Thursday.",
+    "Please tell me when the other 8 will arrive as soon as possible, and by 3 PM on Thursday at the latest.",
+  ])("accepts other good wording: %s", (request) => {
+    expect(checkDraft(`Hi Daniel,\n\nThank you for the delivery earlier today. We ordered 20 laptops and received 12. ${request} Our new hires start on Monday.\n\nThanks,`)).toMatchObject({ ok: true });
+  });
   it("allows straight apostrophes and other ways to write the time", () => {
     expect(checkDraft(LAPTOPS.drafts.plain.replace(/’/g, "'").replace("3 PM", "3:00 p.m.")).ok).toBe(true);
   });
@@ -158,6 +182,9 @@ describe("shared code", () => {
   const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? files(path.join(dir, f)) : [path.join(dir, f)]));
   it("uses nothing that only works in React, Deno or Node", () => {
     for (const file of files("supabase/functions/_shared/reply-test")) expect(readFileSync(file, "utf8"), file).not.toMatch(/from "(?:react|node:|https?:)|Deno\./);
+  });
+  it("keeps the server's validation library out of the browser", () => {
+    for (const file of ["contract", "tasks", "card", "diff", "check-draft"]) expect(readFileSync(`supabase/functions/_shared/reply-test/${file}.ts`, "utf8")).not.toMatch(/from "(?:zod|\.\/request-schema)/);
   });
   it("uses no regex lookbehind, which stops the page loading on iPhones before iOS 16.4", () => {
     for (const file of [...files("supabase/functions/_shared/reply-test"), ...files("src/features/reply-test"), ...files("src/launch")].filter((f) => /\.tsx?$/.test(f))) expect(readFileSync(file, "utf8"), file).not.toMatch(/\(\?<[=!]/);
@@ -175,6 +202,7 @@ describe("page metadata", () => {
     expect(html).toContain(`<title>${meta.replyTest.title}</title>`);
     expect(html).toContain('<meta name="robots" content="noindex" />');
     expect(html).toMatch(/canonical" href="https:\/\/untutorial\.in\/reply-test"/);
+    expect(html).toMatch(/og:image" content="https:\/\/untutorial\.in\/og-reply-test\.png"/);
     expect(meta.indexable).toBe(false);
     expect(() => renderReplyTestHtml("<html></html>")).toThrow(/no longer matches/);
   });

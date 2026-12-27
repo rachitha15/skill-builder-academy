@@ -8,14 +8,7 @@ export async function copyText(text: string, selectable: HTMLElement | null): Pr
   } catch {
     // Permission denied or blocked: fall through to manual selection.
   }
-  // Text inside a closed panel can't be selected.
-  const panel = selectable?.closest('details');
-  const wasOpen = panel?.open;
-  if (panel) panel.open = true;
-  if (selectable instanceof HTMLTextAreaElement) {
-    selectable.focus();
-    selectable.select();
-  } else if (selectable) {
+  if (selectable) {
     const range = document.createRange();
     range.selectNodeContents(selectable);
     const selection = window.getSelection();
@@ -25,9 +18,7 @@ export async function copyText(text: string, selectable: HTMLElement | null): Pr
   // Browsers inside other apps (Instagram, LinkedIn) often block the newer clipboard API but allow this.
   try {
     if (document.execCommand?.('copy')) {
-      if (selectable instanceof HTMLTextAreaElement) selectable.blur();
-      else window.getSelection()?.removeAllRanges();
-      if (panel && !wasOpen) panel.open = false;
+      window.getSelection()?.removeAllRanges();
       return 'copied';
     }
   } catch {

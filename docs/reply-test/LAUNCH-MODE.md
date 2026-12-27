@@ -40,4 +40,4 @@ npm test
 node scripts/launch-mode-e2e.mjs
 ```
 
-The second one builds launch, launch with the optional live comparison, and full versions, then checks them in a browser: the homepage, every kind of course address, an anonymous run through the whole test, every way the live comparison can fail, and the full site.
+The second one builds launch, launch with the optional live comparison, and full versions, then checks them in a browser: the homepage, every kind of course address, an anonymous run through the whole test, six ways the live comparison can fail, and the full site.

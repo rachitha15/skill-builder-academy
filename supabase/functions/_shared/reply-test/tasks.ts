@@ -1,6 +1,7 @@
 // The two fictional emails, and a hand-written draft for every set of choices.
 //
-// Rules for every draft here (content.test.ts checks them):
+// Rules for every draft here. content.test.ts checks the facts, numbers and promises, but no
+// test can prove that nothing was added, so read every draft you change against the facts:
 // - It states all of its task's facts, with the same numbers, times and certainty.
 // - It adds no fact, date, reason or promise.
 // - "none" is the draft an AI tool might write with no instructions: correct, polite
@@ -51,7 +52,7 @@ Best regards,`,
 
 Thanks for checking in on the quarterly report. Here’s where we are before tomorrow’s presentation.
 
-Three of the four sections are done. What’s left is the conclusion. I can’t confirm it, because the Finance numbers don’t match yet.
+Three of the four sections are done. I can’t confirm the conclusion yet, because the Finance numbers don’t match.
 
 I’ll send you another update by 10 AM tomorrow.
 
@@ -67,21 +68,21 @@ I will send you a further update by 10 AM tomorrow, ahead of the presentation.
 Kind regards,`,
     "status+short": `Hi Maya,
 
-The report is not finished yet: the Finance numbers do not reconcile, so the conclusion cannot be confirmed. The other three sections are complete. I will share an update by 10 AM tomorrow.
+The report is not finished yet. Three of the four sections are complete, but the Finance numbers do not reconcile, so the conclusion cannot be confirmed. I will share an update by 10 AM tomorrow.
 
 Best regards,`,
     "status+plain": `Hi Maya,
 
 The quarterly report isn’t finished yet. The Finance numbers don’t match, so I can’t confirm the conclusion.
 
-The other three sections are done. I’ll send you another update by 10 AM tomorrow, before you present.
+Three of the four sections are done. I’ll send you another update by 10 AM tomorrow, before you present.
 
 Thanks,`,
     "status+formal": `Dear Maya,
 
 The quarterly report is not yet complete. The Finance numbers do not reconcile, and I am therefore unable to confirm the conclusion.
 
-The other three sections are complete. I will send you a further update by 10 AM tomorrow, ahead of the presentation.
+Three of the four sections are complete. I will send you a further update by 10 AM tomorrow, ahead of the presentation.
 
 Kind regards,`,
     "short+plain": `Hi Maya,
@@ -108,11 +109,11 @@ export const LAPTOPS: Task = {
   id: "laptops",
   recipient: "Daniel, your laptop supplier",
   situation: "Today’s delivery came up short, and you need a date for the rest.",
-  goal: "Get Daniel to confirm a delivery date for the missing laptops.",
+  goal: "Get Daniel to tell you when the missing laptops will arrive.",
   facts: [
     "You ordered 20 laptops. 12 arrived today.",
     "Your new hires start on Monday.",
-    "You need a delivery date for the other 8 by 3 PM on Thursday.",
+    "You need Daniel to tell you by 3 PM on Thursday when the other 8 will arrive.",
   ],
   drafts: {
     none: `Hi Daniel,
@@ -121,19 +122,19 @@ I hope this email finds you well! Thank you for today’s delivery.
 
 This isn’t just about laptops — it’s about giving our new hires the best possible start on Monday. Of the 20 laptops we ordered, 12 have arrived, leaving 8 outstanding.
 
-Could you kindly confirm a delivery date for the remaining units by 3 PM on Thursday? Please do not hesitate to reach out with any questions.
+Could you kindly confirm by 3 PM on Thursday when the remaining units will arrive? Please do not hesitate to reach out with any questions.
 
 Best regards,`,
     status: `Hi Daniel,
 
-Only 12 of the 20 laptops we ordered arrived today, leaving 8 outstanding. Could you kindly confirm a delivery date for the remaining units by 3 PM on Thursday?
+Only 12 of the 20 laptops we ordered arrived today, leaving 8 outstanding. Could you kindly confirm by 3 PM on Thursday when the remaining units will arrive?
 
 Our new hires start on Monday, and we want to give them the best possible start. Please do not hesitate to reach out with any questions.
 
 Best regards,`,
     short: `Hi Daniel,
 
-Thank you for today’s delivery. Of the 20 laptops we ordered, 12 have arrived and 8 are outstanding. Our new hires start on Monday. Could you confirm a date for the rest by 3 PM on Thursday?
+Thank you for today’s delivery. Of the 20 laptops we ordered, 12 have arrived and 8 are outstanding. Our new hires start on Monday. Could you confirm by 3 PM on Thursday when the rest will arrive?
 
 Best regards,`,
     plain: `Hi Daniel,
@@ -142,7 +143,7 @@ Thanks for today’s delivery. I’m writing because part of the order is missin
 
 We ordered 20 laptops and got 12, so we’re still waiting for 8. Our new hires start on Monday.
 
-Can you tell me by 3 PM on Thursday when the other 8 will arrive? If you have any questions, just ask.
+Can you tell me by 3 PM on Thursday when the other 8 will arrive?
 
 Thanks,`,
     formal: `Dear Daniel,
@@ -151,12 +152,12 @@ Thank you for today’s delivery.
 
 We ordered 20 laptops and have received 12, which leaves 8 outstanding. Our new hires start on Monday.
 
-I would be grateful if you could confirm a delivery date for the remaining laptops by 3 PM on Thursday.
+I would be grateful if you could confirm by 3 PM on Thursday when the remaining laptops will arrive.
 
 Kind regards,`,
     "status+short": `Hi Daniel,
 
-Only 12 of the 20 laptops we ordered arrived today. Could you confirm a delivery date for the other 8 by 3 PM on Thursday? Our new hires start on Monday.
+Only 12 of the 20 laptops we ordered arrived today. Could you confirm by 3 PM on Thursday when the other 8 will arrive? Our new hires start on Monday.
 
 Best regards,`,
     "status+plain": `Hi Daniel,
@@ -168,7 +169,7 @@ Our new hires start on Monday. Can you tell me by 3 PM on Thursday when the last
 Thanks,`,
     "status+formal": `Dear Daniel,
 
-We have received 12 of the 20 laptops we ordered, and 8 are outstanding. I would be grateful if you could confirm a delivery date for the remaining laptops by 3 PM on Thursday.
+We have received 12 of the 20 laptops we ordered, and 8 are outstanding. I would be grateful if you could confirm by 3 PM on Thursday when the remaining laptops will arrive.
 
 Our new hires start on Monday. Thank you for today’s delivery.
 
@@ -180,7 +181,7 @@ Thanks for today’s delivery. We’ve got 12 of the 20 laptops. Can you tell me
 Thanks,`,
     "short+formal": `Dear Daniel,
 
-Thank you for today’s delivery. We have received 12 of the 20 laptops. Could you please confirm a delivery date for the remaining 8 by 3 PM on Thursday? Our new hires start on Monday.
+Thank you for today’s delivery. We have received 12 of the 20 laptops. Could you please confirm by 3 PM on Thursday when the remaining 8 will arrive? Our new hires start on Monday.
 
 Kind regards,`,
     "plain+formal": `Dear Daniel,
@@ -201,7 +202,7 @@ export function whatChanged(chosen: readonly Preference[], drafts: { without: st
     status: "Opens with the missing laptops",
     short: `${wordCount(drafts.with)} words instead of ${wordCount(drafts.without)}`,
     plain: "No “I hope this email finds you well” or “reach out”",
-    formal: "Still formal, minus the padding",
+    formal: "Formal greeting and sign-off, without the padding",
   };
   return chosen.map((p) => lines[p]);
 }

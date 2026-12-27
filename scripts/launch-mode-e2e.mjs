@@ -202,7 +202,10 @@ try {
       ['/course/skills', 'Build Your First Claude Skill'],
       ['/course/skills/1', 'Module 1'],
       ['/course/module/1', 'Module 1', '/course/skills/1'],
+      ['/course/complete', 'You built your first Claude Skill'],
       ['/course/lenny', 'Build a PM Playbook'],
+      ['/course/lenny/1', 'Build a PM Playbook', '/course/lenny'],
+      ['/course/lenny/complete', 'You built your first AI playbook'],
       ['/survey', 'AI at Work'],
       ['/reply-test', 'Meet your AI intern'],
     ]) {
@@ -210,6 +213,18 @@ try {
       const found = await page.getByText(text).first().waitFor().then(() => true, () => false);
       check(`full mode: ${url} is the original page`, found && new URL(page.url()).pathname === address, page.url());
     }
+    await context.close();
+  }
+
+  // --- A failed download must not trap the visitor
+  {
+    const { context, page } = await open();
+    await page.route(/ReplyTest-.*\.js/, (route) => route.abort());
+    await page.goto(launch.base);
+    await page.getByRole('link', { name: 'Meet your intern' }).click();
+    const told = await page.getByRole('button', { name: 'Reload' }).waitFor().then(() => true, () => false);
+    await page.goBack();
+    check('Back from a failed download shows the homepage again', told && (await title(page, 'Train your AI intern in 60 seconds').waitFor().then(() => true, () => false)));
     await context.close();
   }
 

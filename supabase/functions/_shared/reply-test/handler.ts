@@ -6,7 +6,8 @@
 // the page keeps its written examples.
 import { checkDraft } from "./check-draft.ts";
 import type { DraftRequest, DraftResponse, ErrorCode, Preference } from "./contract.ts";
-import { LIMITS, draftRequestSchema } from "./contract.ts";
+import { LIMITS } from "./contract.ts";
+import { draftRequestSchema } from "./request-schema.ts";
 import type { ServerConfig } from "./config.ts";
 import type { LiveCallLimiter } from "./limiter.ts";
 import type { ModelAdapter } from "./model-adapter.ts";

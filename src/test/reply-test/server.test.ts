@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Provider } from "../../../supabase/functions/_shared/reply-test/contract";
-import { LIMITS, draftResponseSchema } from "../../../supabase/functions/_shared/reply-test/contract";
+import { LIMITS } from "../../../supabase/functions/_shared/reply-test/contract";
 import { createSupabaseLimiter } from "../../../supabase/functions/_shared/reply-test/limiter";
 import { ModelError, createAdapter } from "../../../supabase/functions/_shared/reply-test/model-adapter";
 import { PREFERENCE_TEXT } from "../../../supabase/functions/_shared/reply-test/card";
@@ -36,7 +36,6 @@ describe("writing both drafts", () => {
     const h = harness({ steps: GOOD_STEPS });
     const { status, json, headers } = await h.drafts();
     expect(status).toBe(200);
-    expect(draftResponseSchema.safeParse(json).success).toBe(true);
     expect(json).toEqual({ provider: "groq", without: WITHOUT, with: WITH });
     expect(headers.get("cache-control")).toBe("no-store");
     expect([h.calls.length, h.reservations.length]).toEqual([2, 2]);
