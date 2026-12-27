@@ -12,6 +12,11 @@ Untutorial is a hands-on learning platform at **untutorial.in**. Learners build 
 
 ---
 
+## Launch mode (temporary)
+`VITE_LAUNCH_MODE` in `.env` is currently `reply-test`: the homepage promotes only the Reply Test and every `/course` address shows a coming-soon page. Set it to `full` to restore the routes below. `vite.config.ts` picks the app at build time: `src/App.tsx` (full) or `src/launch/LaunchApp.tsx` (launch). Nothing in `src/launch/` may import a course page, course context or the Supabase client. Details: `docs/reply-test/LAUNCH-MODE.md`. Browser checks: `node scripts/launch-mode-e2e.mjs`.
+
+---
+
 ## Current routes
 
 | Route | Component | Notes |
@@ -155,3 +160,21 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 | 4 | 400 | 3/6 | Synthesis prompt — RAG |
 | 5 | 250 | 2/3 | Live search — build playbook |
 | 6 | 0 | auto | Completion only |
+
+---
+
+## The Reply Test
+
+"Train your AI intern in 60 seconds": a short standalone exercise at `/reply-test`. See a padded AI draft, tap up to two things to change, watch the same feedback shape a different email, copy an instruction card. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
+
+- Page: `src/pages/ReplyTest.tsx` (lazy route in `App.tsx`); everything else in `src/features/reply-test/`
+- Emails, card, word highlighting, live-draft checks and prompts: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions
+- `tasks.ts` holds one hand-written draft per set of choices (11) for each of the two emails. Every draft keeps every fact and adds none. `src/test/reply-test/content.test.ts` checks the facts; a person must check that nothing was added. The unedited draft is padded, never broken: both votes must stay reasonable
+- Never say the AI was trained, fine-tuned or will remember outside this page. The effect comes from written instructions
+- sessionStorage key: `untutorial-reply-test` (taps only, tab only; never touches the two course keys)
+- Robot clips: `src/features/reply-test/assets/`. Silent animated pictures that play once, with stills for reduced motion. Nothing may wait for them
+- **No model by default.** The `reply-test` edge function (`/drafts`) and the `reply_test_counters` migration exist for one optional button. It needs `VITE_REPLY_TEST_LIVE_PROVIDER` plus the required `REPLY_TEST_*` secrets listed in the README, including a dedicated API key and a daily call cap. It sends choices, never text
+- Bump `PROMPT_VERSION` in `prompts.ts` whenever a prompt or an instruction in `card.ts` changes
+- `vite.config.ts` writes `dist/reply-test/index.html` with this page's share text and `noindex`. To allow indexing, set `indexable` in `src/features/reply-test/page-meta.json`
+- Usage events are on (`VITE_REPLY_TEST_ANALYTICS` in `.env`). They are page views in the existing Vercel Analytics, such as `/reply-test/vote/with`, because custom events need a paid plan. Fixed labels only, never text or IDs
+- Tests: `npm test`, plus `scripts/reply-test-e2e.mjs` in a browser

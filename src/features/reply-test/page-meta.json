@@ -1,0 +1,20 @@
+{
+  "indexable": false,
+  "replyTest": {
+    "title": "Train your AI intern in 60 seconds | Untutorial",
+    "description": "Tap what you’d change in an AI-written email, watch your intern use that feedback on a new one, and take the instructions with you. Free, no sign-up.",
+    "url": "https://untutorial.in/reply-test",
+    "image": "https://untutorial.in/og-reply-test.png"
+  },
+  "site": {
+    "title": "Untutorial — Learn AI by Building",
+    "description": "Hands-on AI courses. Build Claude Skills, RAG pipelines, and more by doing — not watching.",
+    "url": "https://untutorial.in"
+  },
+  "launchSite": {
+    "title": "Untutorial: train your AI intern in 60 seconds",
+    "description": "Tap what you’d change in an AI-written email, watch your intern use that feedback on a new one, and take the instructions with you. Free, no sign-up.",
+    "url": "https://untutorial.in",
+    "image": "https://untutorial.in/og-reply-test.png"
+  }
+}
