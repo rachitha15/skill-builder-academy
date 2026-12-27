@@ -296,8 +296,7 @@ describe("events", () => {
     await act(async () => click("Copy my instructions"));
     expect(transport.mock.calls.at(-1)![0], "a blocked copy isn't counted").toBe("preference_vote");
     await act(async () => click("Copy my instructions"));
-    click("A little");
-    expect(screen.queryByText("Was this useful?")).toBeNull();
+    await act(async () => click("Somewhat"));
     expect(transport.mock.calls.map(([name]) => name)).toEqual(["start", "feedback_selected", "first_rewrite_seen", "feedback_selected", "transfer_seen", "preference_vote", "instructions_copied", "usefulness_rated"]);
     expect(transport.mock.calls.find(([name]) => name === "preference_vote")![1]).toEqual({ schemaVersion: 3, vote: "with", choices: "status+short" });
     expect(JSON.stringify(transport.mock.calls)).not.toMatch(/Maya|Daniel|Finance|laptop/);
@@ -306,11 +305,12 @@ describe("events", () => {
     mount({ analytics: createAnalytics({ enabled: true, transport: vi.fn() }) });
     expect(text()).toMatch(/We count visits and taps to improve this, without cookies/);
   });
-  it("doesn't ask for a rating nobody would receive", () => {
+  it("asks if it was useful after the card, whether or not steps are counted, because the answer is saved", () => {
     mount();
     expect(text()).not.toMatch(/We count/);
     toCard("plain");
-    expect(text()).not.toMatch(/Was this useful/);
+    expect(text().indexOf("Read every draft before you send it")).toBeLessThan(text().indexOf("Was this challenge useful?"));
+    expect(text().indexOf("Was this challenge useful?")).toBeLessThan(text().indexOf("Join my 90-day challenge"));
   });
 });
 

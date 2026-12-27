@@ -1,0 +1,379 @@
+// Acceptance run for the 90-day challenge, against the real functions, the real migration and a
+// throwaway database. Never touches a live project.
+//   npm run build && node scripts/challenge-e2e.mjs      (DIST=folder, SHOT_DIR=/some/folder saves screenshots)
+// Playwright and PGlite are not project dependencies: see README in docs/challenge.
+import { createRequire } from 'node:module';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { startServer } from './challenge-server.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const DIST = process.env.DIST ?? 'dist';
+const SHOTS = process.env.SHOT_DIR;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const realLog = console.log;
+const serverLog = [];
+let passed = 0;
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  ok ? passed++ : failed++;
+  realLog(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
+};
+console.log = (line) => serverLog.push(String(line));
+
+const server = await startServer({ dist: DIST });
+const { base, db } = server;
+const count = async (table, where = 'true') => Number((await db.sql(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`))[0].n);
+const counts = async () => (await fetch(`${base}/api/challenge`)).json();
+
+/** One browser, without the browser: keeps its cookies and its own network address. */
+function person() {
+  const jar = new Map();
+  const ip = `t-${randomUUID()}`;
+  const visit = randomUUID();
+  const call = async (method, url, { body, headers = {}, keep = true } = {}) => {
+    const response = await fetch(base + url, { method, redirect: 'manual', body, headers: { origin: base, 'x-test-ip': ip, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...headers } });
+    if (keep) for (const c of response.headers.getSetCookie()) {
+      const [pair, ...rest] = c.split('; ');
+      const at = pair.indexOf('=');
+      rest.includes('Max-Age=0') ? jar.delete(pair.slice(0, at)) : jar.set(pair.slice(0, at), pair.slice(at + 1));
+    }
+    return response;
+  };
+  const act = (action, options = {}) => call('POST', '/api/challenge', { ...options, body: JSON.stringify({ visit, ...action }), headers: { 'content-type': 'application/json', ...options.headers } });
+  return {
+    jar, call, act,
+    join: (email, more = {}, options) => act({ action: 'join', email, updates: false, source: 'homepage', completed: [], fax: '', ...more }, options),
+    rate: (useful, comment) => act({ action: 'feedback', challenge: 'reply-test', useful, comment }),
+    tried: (answer, challenge = 'reply-test') => act({ action: 'real-work', challenge, answer }),
+    form: (fields) => call('POST', '/api/owner', { body: new URLSearchParams(fields).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } }),
+  };
+}
+
+let browser;
+async function open({ width = 390, height = 844, ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: SHOTS ? 2 : 1, extraHTTPHeaders: { 'x-test-ip': `t-${randomUUID()}` }, ...options });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const problems = [];
+  const api = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('request', (r) => r.url().includes('/api/') && api.push(`${r.method()} ${r.postDataJSON()?.action ?? ''}`.trim()));
+  await page.route(/fonts\.(googleapis|gstatic)\.com|_vercel/, (r) => r.abort());
+  return { context, page, problems, api };
+}
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const sees = (page, text) => page.getByText(text).first().waitFor().then(() => true, () => false);
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
+async function toCard(page) {
+  await button(page, 'Give your intern feedback').click();
+  await button(page, 'Make it shorter').click();
+  await button(page, 'Give it a new email').click();
+  await button(page, 'Get my instructions').click();
+  await page.getByRole('heading', { level: 1, name: 'Take your intern with you' }).waitFor();
+  return page.getByTestId('card').innerText();
+}
+const layout = (page) => page.evaluate(() => {
+  const doc = document.documentElement;
+  if (doc.scrollWidth > doc.clientWidth) return `overflow ${doc.scrollWidth} > ${doc.clientWidth}`;
+  const small = [...document.querySelectorAll('button, a, summary, textarea, input:not([type=checkbox]):not([tabindex="-1"]), label:has(input[type=checkbox])')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); });
+  return small.length ? `small target: ${small[0].textContent || small[0].name}` : '';
+});
+const launch = /90 days\. 100 professionals/.test(readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(DIST, 'assets', f), 'utf8')).join());
+
+try {
+  browser = await chromium.launch();
+
+  // --- The database and the API. Counts are exact, so these run one after another.
+  {
+    check('counts start at zero, with one real challenge', JSON.stringify(await counts()) === '{"joined":0,"challenges":1,"helped":0}', await counts());
+
+    const asha = person();
+    await asha.join('Asha@Example.com ', { updates: true, completed: ['reply-test', 'made-up'] });
+    const other = person();
+    const [first, second] = [await other.join('ASHA@example.com', { updates: true }), await person().join('new.person@example.com')];
+    check('joining twice with one email makes one signup, with the same answer as a new one', (await count('challenge_participants')) === 2 && first.status === second.status && (await first.text()) === (await second.text()) && first.headers.getSetCookie().length === second.headers.getSetCookie().length);
+    const crowd = await Promise.all(Array.from({ length: 20 }, () => person().join('race@example.com')));
+    check('20 signups at the same moment with one email make one', crowd.every((r) => r.status === 200) && (await count('challenge_participants', "email = 'race@example.com'")) === 1);
+    await person().join('a.sha@example.com');
+    await person().join('asha+ai@example.com');
+    check('dots and +tags are different people', (await count('challenge_participants')) === 5);
+    check('consent is stored with its time and source, and only when given', JSON.stringify(await db.sql("SELECT updates_consent AS c, updates_consent_at IS NOT NULL AS t, updates_consent_source AS s FROM challenge_participants WHERE email IN ('asha@example.com','race@example.com') ORDER BY email")) === '[{"c":true,"t":true,"s":"homepage"},{"c":false,"t":false,"s":null}]');
+
+    await Promise.all([1, 2, 3].map(() => asha.act({ action: 'complete', challenge: 'reply-test' })));
+    check('finishing again and again counts once', (await count('challenge_completions')) === 1);
+    await other.act({ action: 'complete', challenge: 'reply-test' });
+    check('knowing an email gives no access to that person', (await count('challenge_completions')) === 1);
+
+    await asha.rate('yes');
+    check('a good rating does not count as real-world help', (await counts()).helped === 0);
+    await asha.tried('helped');
+    await asha.tried('helped');
+    check('"it helped" counts one person, once', (await counts()).helped === 1);
+    await asha.tried('did_not_help');
+    check('changing the answer takes it back', (await counts()).helped === 0);
+    await db.sql("INSERT INTO challenge_catalogue (id, title, released_at) VALUES ('second', 'Second', now()), ('later', 'Later', now() + interval '9 days')");
+    await asha.tried('helped');
+    await asha.tried('helped', 'second');
+    const now = await counts();
+    check('helped by two challenges is still one person', now.helped === 1 && (await count('challenge_feedback', "real_work = 'helped'")) === 2, now);
+    check('an unreleased challenge is not counted as released', now.challenges === 2, now);
+    await asha.rate('somewhat', 'First thought');
+    await asha.rate('no');
+    check('feedback is updated in place, and keeps the comment', JSON.stringify(await db.sql("SELECT useful, comment, real_work FROM challenge_feedback WHERE participant_id IS NOT NULL AND challenge_id = 'reply-test'")) === '[{"useful":"no","comment":"First thought","real_work":"helped"}]');
+    await other.tried('helped');
+    await person().tried('helped');
+    check('"it helped" from anyone who has not proved they joined does not count', (await counts()).helped === 1);
+
+    const ravi = person();
+    await ravi.rate('somewhat', 'Before joining');
+    await ravi.join('ravi@example.com');
+    await ravi.rate('yes');
+    await ravi.tried('helped');
+    check('a rating given before joining stays anonymous, and is still one rating', JSON.stringify(await db.sql("SELECT f.useful, f.comment, p.email FROM challenge_feedback f LEFT JOIN challenge_participants p ON p.id = f.participant_id WHERE f.comment = 'Before joining' OR p.email = 'ravi@example.com' ORDER BY f.created_at")) === '[{"useful":"yes","comment":"Before joining","email":null},{"useful":null,"comment":null,"email":"ravi@example.com"}]');
+    check('that person now counts as helped', (await counts()).helped === 2);
+
+    const lost = person();
+    await lost.join('lost@example.com', {}, { keep: false });
+    await lost.join('lost@example.com');
+    await lost.act({ action: 'complete', challenge: 'reply-test' });
+    check('a retry after a lost reply still belongs to its signup', (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'lost@example.com'")) === 1);
+
+    const before = await count('challenge_participants');
+    check('an unknown challenge is refused', (await asha.rate.call(null, 'yes')).status === 200 && (await asha.tried('helped', 'nope')).status === 400);
+    check('bad emails, other sites and bots save nothing', (await person().join('nope')).status === 400 && (await person().join('x@example.com', {}, { headers: { origin: 'https://evil.example' } })).status === 403 && (await person().join('bot@example.com', { fax: '555' })).status === 200 && (await count('challenge_participants')) === before);
+    const busy = person();
+    const statuses = [];
+    for (let i = 0; i < 42; i++) statuses.push((await busy.join(`busy${i}@example.com`, { fax: 'x' })).status);
+    check('one address can send 40 signups an hour, then must wait', statuses.filter((s) => s === 200).length === 40 && statuses.at(-1) === 429, statuses.join());
+    check('no address is stored', (await db.sql("SELECT bucket FROM challenge_rate_limits")).every((r) => /^[a-z]+:[0-9a-f]{64}$/.test(r.bucket)));
+
+    check('public numbers hold three counts and no one\'s details', Object.keys(await counts()).join() === 'joined,challenges,helped');
+    const refused = await Promise.all(['challenge_public_counts', 'challenge_owner_report', 'challenge_owner_emails'].map((f) => fetch(`${db.url}/rest/v1/rpc/${f}`, { method: 'POST', body: f.endsWith('report') ? '{"p_rows":5}' : '{}', headers: { apikey: 'public-browser-key', 'content-type': 'application/json' } }).then((r) => r.status)));
+    check('the public browser key can run none of it', refused.every((s) => s === 401 || s === 403), refused.join());
+
+    // --- Owner
+    const stranger = person();
+    const shut = [await stranger.call('GET', '/api/owner'), await stranger.call('GET', '/api/owner?export=emails'), await asha.call('GET', '/api/owner?export=emails'), await stranger.form({ action: 'login', password: 'guess' })];
+    check('dashboard and export are closed to strangers and participants', shut.every((r) => r.status === 401) && !(await Promise.all(shut.map((r) => r.text()))).join().includes('@example.com'));
+    const owner = person();
+    await owner.form({ action: 'login', password: server.password });
+    const page = await (await owner.call('GET', '/api/owner')).text();
+    check('dashboard shows signups, comments and the export', ['asha@example.com', 'Before joining', '?export=emails', 'Somewhat', 'Tried, helped'].every((t) => page.includes(t)));
+    const csv = async () => (await (await owner.call('GET', '/api/owner?export=emails')).text()).trim().split('\r\n').slice(1);
+    const rows = await csv();
+    check('export holds only people who agreed to emails', rows.length === 1 && rows[0].startsWith('"asha@example.com"'), rows);
+    const link = new URL(rows[0].match(/"([^"]+unsubscribe[^"]+)"/)[1]);
+    await fetch(link);
+    const untouched = (await csv()).length === 1;
+    await fetch(link, { method: 'POST', body: 'List-Unsubscribe=One-Click' });
+    check('opening an unsubscribe link changes nothing; pressing the button does', untouched && (await csv()).length === 0);
+    const guesser = person();
+    const tries = [];
+    for (let i = 0; i < 11; i++) tries.push((await guesser.form({ action: 'login', password: `guess-${i}` })).status);
+    check('password guesses are limited', tries.at(-1) === 429 && tries.at(-2) === 401);
+    await owner.form({ action: 'logout' });
+    check('signing out works', (await owner.call('GET', '/api/owner')).status === 401);
+
+    await asha.act({ action: 'leave' });
+    check('leaving deletes the person and lowers the counts', (await count('challenge_participants', "email = 'asha@example.com'")) === 0 && (await count('challenge_feedback', "comment = 'First thought'")) === 0 && (await counts()).helped === 1);
+
+    db.control.down = true;
+    const down = [await fetch(`${base}/api/challenge`), await person().join('down@example.com')];
+    check('with the database down, numbers are "unavailable", not zero', down.every((r) => r.status === 503) && !/\d/.test(await down[0].text()));
+    db.control.down = false;
+    check('no email or comment reaches the server log', serverLog.length > 50 && !/@|example|thought/.test(serverLog.join()), serverLog.find((l) => /@|example|thought/.test(l)));
+  }
+
+  // --- In a browser. Each has its own visitor, so they can run together.
+  const sections = {
+    'anonymous visitor': async () => {
+      const { context, page, problems, api } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
+      await page.goto(launch ? base : `${base}/reply-test`);
+      if (launch) await page.getByRole('link', { name: 'Meet your intern' }).click();
+      const card = await toCard(page);
+      await button(page, 'Copy my instructions').click();
+      await button(page, 'Copied').waitFor();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      check('anonymous visitor finishes and copies the card without joining', copied.replace(/\s/g, '') === card.replace(/\s/g, ''));
+      check('the exercise itself sends nothing to the API', api.every((c) => c === 'GET') && api.length <= 1, api.join());
+      check('and sets no cookie', (await context.cookies()).length === 0);
+      await button(page, 'Somewhat').click();
+      const saved = await sees(page, 'Saved. Thank you.');
+      await page.getByRole('textbox', { name: /Anything to add/ }).fill('Short and clear');
+      await button(page, 'Send comment').click();
+      check('anonymous feedback and comment are saved, apart from signups', saved && (await sees(page, 'Sent. Thank you.')) && (await count('challenge_feedback', "comment = 'Short and clear' AND participant_id IS NULL AND useful = 'somewhat'")) === 1 && !problems.length, problems.join());
+      await context.close();
+    },
+    'joining at the end': async () => {
+      const { context, page, problems, api } = await open();
+      await page.goto(`${base}/reply-test`);
+      const card = await toCard(page);
+      await shot(page, 'end-form');
+      await page.getByLabel('Your email').fill('not an email');
+      await button(page, 'Join the challenge').click();
+      check('end screen: a wrong email is caught before sending', (await sees(page, /doesn’t look right/)) && api.length === 0);
+      await shot(page, 'end-invalid');
+      await page.getByLabel('Your email').fill('end@example.com');
+      await page.getByLabel('Your email').press('Enter');
+      const welcomed = await sees(page, 'You’re in. Thank you!');
+      await shot(page, 'end-joined');
+      check('end screen: joining keeps the visitor on their card', welcomed && page.url() === `${base}/reply-test` && (await page.getByTestId('card').innerText()) === card);
+      check('end screen: the finished challenge is credited', (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'end@example.com'")) === 1);
+      await button(page, 'Back to my instructions').click();
+      check('end screen: "Back to my instructions" returns to the card', (await page.evaluate(() => scrollY)) === 0 && (await page.getByTestId('card').isVisible()));
+      await button(page, 'Back').click();
+      await page.getByRole('heading', { level: 1, name: 'Your intern remembered' }).waitFor();
+      await page.goForward();
+      check('Back and Forward still work, and it does not ask again', (await sees(page, 'You’ve joined the challenge.')) && (await page.getByLabel('Your email').count()) === 0);
+      const readable = await page.evaluate(() => document.cookie);
+      check('pages cannot read the signup cookie, and nothing readable holds the email', !/member|example/.test(readable + JSON.stringify(await page.evaluate(() => ({ ...localStorage, ...sessionStorage })))), readable);
+
+      // Coming back later: a new tab in the same browser.
+      const later = await context.newPage();
+      await later.goto(`${base}/reply-test`);
+      await toCard(later);
+      const asked = await sees(later, 'Have you tried this on a real work email?');
+      await button(later, 'Tried it; it helped').click();
+      check('on a later visit, one tap records real-world help', asked && (await sees(later, /That’s what the 100 is for/)) && (await count('challenge_feedback f JOIN challenge_participants p ON p.id = f.participant_id', "p.email = 'end@example.com' AND f.real_work = 'helped'")) === 1);
+      await shot(later, 'end-returning');
+      if (launch) {
+        await later.goto(base);
+        const kept = await button(later, 'Tried it; it helped').getAttribute('aria-pressed');
+        await shot(later, 'home-returning');
+        await button(later, 'Not yet').click();
+        await sees(later, /Come back and tell me/);
+        check('homepage shows that answer and lets it change', kept === 'true' && (await count('challenge_feedback f JOIN challenge_participants p ON p.id = f.participant_id', "p.email = 'end@example.com' AND f.real_work = 'not_yet'")) === 1);
+        await button(later, 'Leave').click();
+        await button(later, 'Leave and delete').click();
+        check('leaving from the page deletes the signup', (await sees(later, /its answers are deleted/)) && (await count('challenge_participants', "email = 'end@example.com'")) === 0);
+      }
+      check('end screen: no page errors', !problems.length, problems.join());
+      await context.close();
+    },
+    'everything fails': async () => {
+      const { context, page, problems } = await open();
+      await page.route('**/api/challenge', (r) => r.abort());
+      if (launch) {
+        await page.goto(base);
+        check('homepage says the numbers are unavailable, and shows no zeros', (await sees(page, /aren’t available right now/)) && (await page.getByRole('progressbar').count()) === 0);
+        await shot(page, 'home-unavailable');
+      }
+      await page.goto(`${base}/reply-test`);
+      const card = await toCard(page);
+      await button(page, 'Yes').click();
+      const feedback = await sees(page, /That didn’t save\. It’s fine to skip this/);
+      await page.getByLabel('Your email').fill('fail@example.com');
+      await button(page, 'Join the challenge').click();
+      const joining = await sees(page, /you haven’t joined yet/);
+      await shot(page, 'end-failed');
+      check('with the backend gone, the card stays and each failure says so', feedback && joining && (await page.getByTestId('card').innerText()) === card && (await page.getByLabel('Your email').inputValue()) === 'fail@example.com');
+      await page.unroute('**/api/challenge');
+      await button(page, 'Join the challenge').click();
+      const recovered = await sees(page, 'You’re in. Thank you!');
+      await page.getByRole('button', { name: 'Try again' }).click();
+      check('and both work on a second try', recovered && (await sees(page, 'Saved. Thank you.')) && (await count('challenge_participants', "email = 'fail@example.com'")) === 1 && !problems.length, problems.join());
+      await context.close();
+    },
+    'slow and limited': async () => {
+      const { context, page } = await open();
+      await page.goto(`${base}/reply-test`);
+      await toCard(page);
+      let sent = 0;
+      await page.route('**/api/challenge', async (r) => { sent++; await new Promise((k) => setTimeout(k, 500)); await r.fulfill({ status: 429, json: { ok: false } }); });
+      await page.getByLabel('Your email').fill('slow@example.com');
+      await button(page, 'Join the challenge').dblclick();
+      const waiting = await button(page, 'Joining…').isVisible();
+      check('a double tap sends once, shows progress, and a limit is explained', waiting && (await sees(page, /Try again in an hour/)) && sent === 1, `${waiting} ${sent}`);
+      await context.close();
+    },
+    'keyboard': async () => {
+      const { context, page } = await open();
+      await page.goto(`${base}/reply-test`);
+      await toCard(page);
+      await page.getByLabel('Your email').focus();
+      await page.keyboard.type('keys@example.com');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Space');
+      const ticked = await page.getByRole('checkbox').isChecked();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      const heading = await page.waitForFunction(() => document.activeElement?.textContent === 'You’re in. Thank you!').then(() => true, () => false);
+      check('works by keyboard: the hidden field is skipped, and focus lands on the thank-you', ticked && heading && (await count('challenge_participants', "email = 'keys@example.com' AND updates_consent")) === 1);
+      await context.close();
+    },
+    'owner in a browser': async () => {
+      const { context, page } = await open();
+      await page.goto(`${base}/api/owner`);
+      await shot(page, 'owner-login');
+      await page.getByLabel('Password').fill(server.password);
+      await button(page, 'Sign in').click();
+      const inside = await page.getByRole('heading', { name: '90-day challenge' }).waitFor().then(() => true, () => false);
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download emails (CSV)' }).click()]);
+      await shot(page, 'owner');
+      const fits = await layout(page);
+      await button(page, 'Sign out').click();
+      check('owner signs in, downloads the CSV and signs out', inside && /^challenge-emails-.*\.csv$/.test(download.suggestedFilename()) && !fits && (await page.getByLabel('Password').waitFor().then(() => true, () => false)), fits);
+      await context.close();
+    },
+  };
+  if (launch) sections['joining on the homepage'] = async () => {
+    const { context, page, problems } = await open();
+    await page.goto(base);
+    await button(page, 'Join the challenge').click();
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('name'));
+    await page.getByLabel('Your email').fill('home@example.com');
+    await button(page, 'Join the challenge').click();
+    const welcomed = await sees(page, 'You’re in. Thank you!');
+    await shot(page, 'home-joined');
+    await page.getByRole('link', { name: 'Try Challenge #1' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Meet your AI intern' }).waitFor();
+    await toCard(page);
+    await page.waitForTimeout(300);
+    check('homepage: join, then straight into Challenge #1, which is credited', focused === 'email' && welcomed && (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'home@example.com'")) === 1 && !problems.length, problems.join());
+    await page.goto(base);
+    check('homepage: a joined browser is not asked again, after a reload too', (await sees(page, 'You’ve joined the challenge.')) && (await button(page, 'Join the challenge').count()) === 0);
+    await context.close();
+  };
+  for (const [width, height, zoom] of [[320, 568], [390, 844], [768, 1024], [1280, 800], [320, 700, 2]]) sections[`layout ${width}${zoom ? ' large text' : ''}`] = async () => {
+    const { context, page } = await open({ width, height });
+    if (zoom) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
+    const issues = [];
+    const look = async (name) => { const issue = await layout(page); if (issue) issues.push(`${name}: ${issue}`); await shot(page, `w${width}${zoom ? '-large' : ''}-${name}`); };
+    if (launch) {
+      await page.goto(base);
+      await page.getByRole('progressbar').waitFor();
+      await look('home');
+      await button(page, 'Join the challenge').click();
+      await look('home-form');
+    }
+    await page.goto(`${base}/reply-test`);
+    await toCard(page);
+    await button(page, 'Yes').click();
+    await sees(page, 'Saved. Thank you.');
+    await look('end');
+    await page.getByLabel('Your email').fill(`w${width}${zoom ?? ''}@example.com`);
+    await button(page, 'Join the challenge').click();
+    await sees(page, 'You’re in. Thank you!');
+    await look('end-joined');
+    if (launch) { await page.goto(base); await page.getByRole('progressbar').waitFor(); await look('home-joined'); }
+    check(`fits at ${width}px${zoom ? ' with text at 200%' : ''}, with targets of 44 px or more`, !issues.length, issues.join(' | '));
+    await context.close();
+  };
+  const queue = Object.entries(sections);
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let next; (next = queue.shift());) await next[1]().catch((e) => check(`${next[0]} finished`, false, e.message.slice(0, 500)));
+  }));
+
+  // --- What ships to the browser
+  const code = readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(DIST, 'assets', f), 'utf8')).join('\n');
+  check('no server setting or database function name is in the browser code', code.includes('/api/challenge') && !/CHALLENGE_SUPABASE|CHALLENGE_OWNER|CHALLENGE_EMAIL|service_role|sb_secret|challenge_(join|owner|answer|participants)/.test(code));
+} catch (error) {
+  check('run finished', false, error.stack);
+} finally {
+  await browser?.close();
+  await server.stop();
+}
+realLog(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

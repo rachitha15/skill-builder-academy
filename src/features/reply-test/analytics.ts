@@ -12,7 +12,7 @@ export type EventName = (typeof EVENTS)[number];
 
 const SOURCES = ['instagram', 'linkedin', 'direct', 'other'] as const;
 const DURATIONS = ['under-30s', '30-60s', '60-90s', '90-180s', 'over-180s'] as const;
-export const RATINGS = ['yes', 'a_little', 'no'] as const;
+export const RATINGS = ['yes', 'somewhat', 'no'] as const;
 export type Source = (typeof SOURCES)[number];
 export type Rating = (typeof RATINGS)[number];
 

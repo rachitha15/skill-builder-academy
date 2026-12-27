@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { focusRing, primaryButton } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
 import hero from './intern-hero.webp';
+import { ChallengeSection } from './ChallengeSection';
 import { LaunchShell } from './LaunchShell';
 
 const STEPS = [
@@ -45,6 +46,8 @@ export function LaunchHome() {
             </figcaption>
           </figure>
         </div>
+
+        <ChallengeSection />
 
         <section aria-labelledby="how" className="mt-16 sm:mt-24">
           <h2 id="how" className="text-2xl font-bold">What you’ll do</h2>
