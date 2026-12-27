@@ -28,7 +28,11 @@ export function cookie(request: Request, name: string, value: string, options: {
 /** Vercel sets these headers itself and drops any the visitor sends. IPv6 is cut to the block one connection gets. */
 function address(request: Request): string {
   const ip = request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
-  return ip.includes(':') && !ip.includes('.') ? ip.split(':').slice(0, 4).join(':') : ip;
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  // Write out the zeros that "::" stands for, or part of the visitor's own half would count as the block.
+  const [head, tail = []] = ip.split('::').map((half) => half.split(':').filter(Boolean));
+  const zeros = Array<string>(Math.max(0, 8 - head.length - tail.length)).fill('0');
+  return [...head, ...zeros, ...tail].slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':');
 }
 
 /** True if this address may do this again within the hour. Throws if the database can't say. */

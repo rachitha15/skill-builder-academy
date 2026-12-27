@@ -74,6 +74,7 @@ async function toCard(page) {
   await page.getByRole('heading', { level: 1, name: 'Take your intern with you' }).waitFor();
   return page.getByTestId('card').innerText();
 }
+const focused = (page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
 const layout = (page) => page.evaluate(() => {
   const doc = document.documentElement;
   if (doc.scrollWidth > doc.clientWidth) return `overflow ${doc.scrollWidth} > ${doc.clientWidth}`;
@@ -140,6 +141,52 @@ try {
     await lost.act({ action: 'complete', challenge: 'reply-test' });
     check('a retry after a lost reply still belongs to its signup', (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'lost@example.com'")) === 1);
 
+    // What someone probing could compare: replies, and whether their cookie changes.
+    const probe = async (email) => {
+      const p = person();
+      const seen = [];
+      const look = async (r) => seen.push(r.status, await r.text(), r.headers.getSetCookie().map((c) => c.replace(/=[0-9a-f]{64}/, '=T')).join());
+      await look(await p.join(email));
+      const mine = p.jar.get('untutorial_member');
+      for (const c of ['reply-test', 'nope']) await look(await p.act({ action: 'complete', challenge: c }));
+      await look(await p.rate('yes'));
+      await look(await p.tried('helped'));
+      await look(await p.join(`${randomUUID()}@example.com`));
+      seen.push(p.jar.get('untutorial_member') === mine);
+      await look(await p.act({ action: 'leave' }));
+      return JSON.stringify(seen);
+    };
+    const [taken, unused] = [await probe('race@example.com'), await probe('unused@example.com')];
+    check('nothing a browser does afterwards shows whether an email had already joined', taken === unused, `${taken}\n${unused}`);
+
+    const unsure = person();
+    const consent = async () => (await db.sql("SELECT updates_consent AS c FROM challenge_participants WHERE email = 'unsure@example.com'"))[0].c;
+    await unsure.join('unsure@example.com', { updates: true }, { keep: false });
+    await unsure.join('unsure@example.com', { updates: false, completed: ['reply-test'] }, { keep: false });
+    const off = await consent();
+    await unsure.join('unsure@example.com', { updates: true });
+    check('after a lost reply, the latest choice about emails wins, and a finished challenge is kept', off === false && (await consent()) === true && (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'unsure@example.com'")) === 1);
+    await db.sql("DELETE FROM challenge_participants WHERE email = 'unsure@example.com'");
+
+    const laptop = person();
+    await laptop.rate('no', 'Private before');
+    await laptop.join('race@example.com');
+    await laptop.tried('not_yet');
+    const secondBrowser = person();
+    await secondBrowser.join('race@example.com');
+    await secondBrowser.rate('no', 'Private after');
+    const kept = await count('challenge_feedback', "comment LIKE 'Private%'");
+    for (const p of [laptop, secondBrowser]) await p.act({ action: 'leave' });
+    check('leaving deletes everything that browser sent, even if its email was taken, and nobody else\'s signup', kept === 2 && (await count('challenge_feedback', "comment LIKE 'Private%'")) === 0 && (await count('challenge_participants', "email = 'race@example.com'")) === 1 && laptop.jar.size === 1);
+
+    await db.sql("INSERT INTO challenge_rate_limits SELECT 'old:' || n, 1, now() - interval '1 minute' FROM generate_series(1, 50) n");
+    const together = await Promise.all(Array.from({ length: 30 }, () => person().act({ action: 'complete', challenge: 'reply-test' })));
+    check('30 visitors at once are all served, and old limits are tidied away', together.every((r) => r.status === 200) && (await count('challenge_rate_limits', "bucket LIKE 'old:%'")) === 0);
+    const v6 = [];
+    for (let i = 1; i <= 41; i++) v6.push((await person().join(`v6-${i}@example.com`, { fax: 'x' }, { headers: { 'x-test-ip': `2600:3c00::${i.toString(16)}:1:1:1` } })).status);
+    check('one IPv6 connection is limited as one, however its address is written', v6[39] === 200 && v6[40] === 429, v6.join());
+    check('an email with an apostrophe can join', (await person().join('Siobhan.O’Brien@example.com')).status === 200 && (await count('challenge_participants', "email = 'siobhan.o''brien@example.com'")) === 1);
+
     const before = await count('challenge_participants');
     check('an unknown challenge is refused', (await asha.rate.call(null, 'yes')).status === 200 && (await asha.tried('helped', 'nope')).status === 400);
     check('bad emails, other sites and bots save nothing', (await person().join('nope')).status === 400 && (await person().join('x@example.com', {}, { headers: { origin: 'https://evil.example' } })).status === 403 && (await person().join('bot@example.com', { fax: '555' })).status === 200 && (await count('challenge_participants')) === before);
@@ -203,7 +250,11 @@ try {
       const saved = await sees(page, 'Saved. Thank you.');
       await page.getByRole('textbox', { name: /Anything to add/ }).fill('Short and clear');
       await button(page, 'Send comment').click();
-      check('anonymous feedback and comment are saved, apart from signups', saved && (await sees(page, 'Sent. Thank you.')) && (await count('challenge_feedback', "comment = 'Short and clear' AND participant_id IS NULL AND useful = 'somewhat'")) === 1 && !problems.length, problems.join());
+      const commented = (await sees(page, 'Sent. Thank you.')) && (await count('challenge_feedback', "comment = 'Short and clear' AND participant_id IS NULL AND useful = 'somewhat'")) === 1;
+      await page.getByRole('textbox', { name: /Anything to add/ }).fill('');
+      await button(page, 'Remove comment').click();
+      check('a comment can be taken back', (await sees(page, 'Removed.')) && (await count('challenge_feedback', "comment = 'Short and clear'")) === 0);
+      check('anonymous feedback and comment are saved, apart from signups', saved && commented && !problems.length, problems.join());
       await context.close();
     },
     'joining at the end': async () => {
@@ -236,7 +287,7 @@ try {
       await toCard(later);
       const asked = await sees(later, 'Have you tried this on a real work email?');
       await button(later, 'Tried it; it helped').click();
-      check('on a later visit, one tap records real-world help', asked && (await sees(later, /That’s what the 100 is for/)) && (await count('challenge_feedback f JOIN challenge_participants p ON p.id = f.participant_id', "p.email = 'end@example.com' AND f.real_work = 'helped'")) === 1);
+      check('on a later visit, one tap records real-world help', asked && (await sees(later, /I’m glad it helped/)) && (await count('challenge_feedback f JOIN challenge_participants p ON p.id = f.participant_id', "p.email = 'end@example.com' AND f.real_work = 'helped'")) === 1);
       await shot(later, 'end-returning');
       if (launch) {
         await later.goto(base);
@@ -247,7 +298,7 @@ try {
         check('homepage shows that answer and lets it change', kept === 'true' && (await count('challenge_feedback f JOIN challenge_participants p ON p.id = f.participant_id', "p.email = 'end@example.com' AND f.real_work = 'not_yet'")) === 1);
         await button(later, 'Leave').click();
         await button(later, 'Leave and delete').click();
-        check('leaving from the page deletes the signup', (await sees(later, /its answers are deleted/)) && (await count('challenge_participants', "email = 'end@example.com'")) === 0);
+        check('leaving from the page deletes the signup', (await sees(later, /Everything sent from this browser is deleted/)) && (await count('challenge_participants', "email = 'end@example.com'")) === 0);
       }
       check('end screen: no page errors', !problems.length, problems.join());
       await context.close();
@@ -266,7 +317,7 @@ try {
       const feedback = await sees(page, /That didn’t save\. It’s fine to skip this/);
       await page.getByLabel('Your email').fill('fail@example.com');
       await button(page, 'Join the challenge').click();
-      const joining = await sees(page, /you haven’t joined yet/);
+      const joining = await sees(page, /couldn’t confirm that you’ve joined/);
       await shot(page, 'end-failed');
       check('with the backend gone, the card stays and each failure says so', feedback && joining && (await page.getByTestId('card').innerText()) === card && (await page.getByLabel('Your email').inputValue()) === 'fail@example.com');
       await page.unroute('**/api/challenge');
@@ -288,6 +339,57 @@ try {
       check('a double tap sends once, shows progress, and a limit is explained', waiting && (await sees(page, /Try again in an hour/)) && sent === 1, `${waiting} ${sent}`);
       await context.close();
     },
+    'lost reply, then a reload': async () => {
+      const { context, page } = await open();
+      await page.goto(`${base}/reply-test`);
+      await toCard(page);
+      let lose = true;
+      await page.route('**/api/challenge', async (r) => { if (!lose) return r.continue(); await r.fetch(); await context.clearCookies(); await r.abort(); }); // fetch() keeps the reply's cookies, a lost reply wouldn't.
+      const enter = async () => { await page.getByLabel('Your email').fill('lostreply@example.com'); await button(page, 'Join the challenge').click(); };
+      await enter();
+      const told = await sees(page, /couldn’t confirm that you’ve joined/);
+      lose = false;
+      await page.reload();
+      await enter();
+      await sees(page, 'You’re in. Thank you!');
+      const clean = await page.evaluate(() => localStorage.getItem('untutorial-joining') === null);
+      await page.reload();
+      await button(page, 'Leave').click();
+      await button(page, 'Leave and delete').click();
+      await sees(page, /Everything sent from this browser is deleted/);
+      check('a lost reply and a reload still leave the person in control of their signup', told && clean && (await count('challenge_participants', "email = 'lostreply@example.com'")) === 0);
+      await context.close();
+    },
+    'slow reply while reading or typing': async () => {
+      const run = async (email, meanwhile) => {
+        const { context, page } = await open();
+        await page.goto(`${base}/reply-test`);
+        await toCard(page);
+        await button(page, 'Yes').click();
+        await sees(page, 'Saved. Thank you.');
+        await page.route('**/api/challenge', async (r) => { await new Promise((k) => setTimeout(k, 900)); await r.continue(); });
+        await page.getByLabel('Your email').fill(email);
+        await button(page, 'Join the challenge').click();
+        const result = await meanwhile(page);
+        await context.close();
+        return result;
+      };
+      const typing = await run('typing@example.com', async (page) => {
+        const box = page.getByRole('textbox', { name: /Anything to add/ });
+        await box.focus();
+        await page.keyboard.type('a comment typed while waiting for the reply to come', { delay: 35 });
+        await page.getByRole('heading', { name: 'You’re in. Thank you!' }).waitFor();
+        await page.keyboard.type(' back');
+        return (await box.inputValue()) === 'a comment typed while waiting for the reply to come back' && (await page.getByRole('region', { name: '90-day challenge' }).getByRole('status').innerText()) === 'You’re in. Thank you!';
+      });
+      const reading = await run('reading@example.com', async (page) => {
+        await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+        await page.getByRole('heading', { name: 'You’re in. Thank you!' }).waitFor({ state: 'attached' });
+        await page.waitForTimeout(150);
+        return page.evaluate(() => scrollY === 0);
+      });
+      check('a slow reply never takes the cursor or moves the page', typing && reading, `${typing} ${reading}`);
+    },
     'keyboard': async () => {
       const { context, page } = await open();
       await page.goto(`${base}/reply-test`);
@@ -301,6 +403,49 @@ try {
       await page.keyboard.press('Enter');
       const heading = await page.waitForFunction(() => document.activeElement?.textContent === 'You’re in. Thank you!').then(() => true, () => false);
       check('works by keyboard: the hidden field is skipped, and focus lands on the thank-you', ticked && heading && (await count('challenge_participants', "email = 'keys@example.com' AND updates_consent")) === 1);
+      // Leaving and "Try again" also keep the keyboard somewhere sensible.
+      await page.reload();
+      await button(page, 'Yes').click();
+      const at = [];
+      const press = async (name) => { await button(page, name).focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(250); at.push(await focused(page)); };
+      await press('Leave');
+      await press('Stay');
+      await press('Leave');
+      await press('Leave and delete');
+      check('leaving keeps keyboard focus at each step, and clears the answers above it', /^Leave, and delete/.test(at[0]) && at[1] === 'Leave' && /^Leave, and/.test(at[2]) && /^Done\. Everything/.test(at[3]) && (await page.locator('[aria-pressed=true]').count()) === 0, at);
+      await page.route('**/api/challenge', (r) => r.abort());
+      await button(page, 'No').click();
+      await button(page, 'Try again').waitFor();
+      await page.unroute('**/api/challenge');
+      await press('Try again');
+      const rating = at.at(-1);
+      if (launch) {
+        await page.route('**/api/challenge', (r) => r.abort());
+        await page.goto(base);
+        await button(page, 'Try again').waitFor();
+        await press('Try again');
+        const stayed = at.at(-1) === 'Try again';
+        await page.unroute('**/api/challenge');
+        await press('Try again');
+        check('retrying keeps keyboard focus', rating === 'No' && stayed && /people say a challenge helped/.test(at.at(-1)), at);
+      } else check('retrying keeps keyboard focus', rating === 'No', at);
+      await context.close();
+    },
+    'deleting from an email link': async () => {
+      const { context, page } = await open();
+      await page.goto(`${base}/reply-test`);
+      await toCard(page);
+      await page.getByLabel('Your email').fill('link@example.com');
+      await button(page, 'Join the challenge').click();
+      await sees(page, 'You’re in. Thank you!');
+      const [{ t }] = await db.sql("SELECT unsubscribe_token AS t FROM challenge_participants WHERE email = 'link@example.com'");
+      await page.goto(`${base}/api/unsubscribe?t=${t}`);
+      await button(page, 'Delete my email and answers').click();
+      await page.getByRole('heading', { name: 'Deleted' }).waitFor();
+      await page.goto(`${base}/reply-test`);
+      await toCard(page);
+      await page.getByLabel('Your email').waitFor();
+      check('after deleting from an email link, that browser no longer says it joined', (await count('challenge_participants', "email = 'link@example.com'")) === 0 && (await page.getByText('You’ve joined').count()) === 0);
       await context.close();
     },
     'owner in a browser': async () => {

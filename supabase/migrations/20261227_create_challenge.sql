@@ -73,25 +73,29 @@ REVOKE ALL ON public.challenge_catalogue, public.challenge_participants, public.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.challenge_catalogue, public.challenge_participants,
   public.challenge_completions, public.challenge_feedback, public.challenge_rate_limits TO service_role;
 
--- True if this call is within the limit.
+-- True if this call is within the limit. Counts first and tidies up after, skipping rows another call is
+-- using: the other way round, two calls could each wait for the other's row.
 CREATE FUNCTION public.challenge_take(p_bucket TEXT, p_limit INTEGER, p_window_seconds INTEGER)
 RETURNS BOOLEAN LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   v_used INTEGER;
 BEGIN
-  DELETE FROM public.challenge_rate_limits WHERE expires_at < now() AND bucket <> p_bucket;
   INSERT INTO public.challenge_rate_limits AS r (bucket, used, expires_at)
   VALUES (p_bucket, 1, now() + make_interval(secs => p_window_seconds))
   ON CONFLICT (bucket) DO UPDATE SET
     used = CASE WHEN r.expires_at < now() THEN 1 ELSE r.used + 1 END,
     expires_at = CASE WHEN r.expires_at < now() THEN excluded.expires_at ELSE r.expires_at END
   RETURNING used INTO v_used;
+  DELETE FROM public.challenge_rate_limits WHERE bucket IN (
+    SELECT bucket FROM public.challenge_rate_limits WHERE expires_at < now() AND bucket <> p_bucket FOR UPDATE SKIP LOCKED
+  );
   RETURN v_used <= p_limit;
 END;
 $$;
 
--- "already_here": this browser belongs to a participant, so nothing changes.
--- "retry": the first try worked but its reply was lost, so this is the same browser again.
+-- "already_here": this browser already belongs to a participant. Only newly finished challenges are added.
+-- "retry": the first try worked but its reply was lost. The same browser is asking again, so its latest
+-- choice about emails wins, unless they have unsubscribed since.
 -- "exists": the email is taken. Never tell the visitor, and never link this browser to it.
 CREATE FUNCTION public.challenge_join(
   p_email TEXT, p_session_hash TEXT, p_current_hash TEXT, p_source TEXT, p_updates BOOLEAN, p_completed TEXT[]
@@ -99,31 +103,42 @@ CREATE FUNCTION public.challenge_join(
 DECLARE
   v_id UUID;
   v_token UUID;
+  v_result TEXT := 'already_here';
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.challenge_participants WHERE session_hash = p_current_hash) THEN
-    RETURN jsonb_build_object('result', 'already_here');
+  SELECT id INTO v_id FROM public.challenge_participants WHERE session_hash = p_current_hash;
+  IF v_id IS NULL THEN
+    UPDATE public.challenge_participants SET
+      updates_consent = p_updates AND unsubscribed_at IS NULL,
+      updates_consent_at = CASE WHEN p_updates THEN COALESCE(updates_consent_at, now()) END,
+      updates_consent_source = CASE WHEN p_updates THEN COALESCE(updates_consent_source, p_source) END
+    WHERE session_hash = p_session_hash
+    RETURNING id INTO v_id;
+    v_result := 'retry';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.challenge_participants WHERE session_hash = p_session_hash) THEN
-    RETURN jsonb_build_object('result', 'retry');
+  IF v_id IS NULL THEN
+    INSERT INTO public.challenge_participants (email, session_hash, join_source, updates_consent, updates_consent_at, updates_consent_source)
+    VALUES (p_email, p_session_hash, p_source, p_updates, CASE WHEN p_updates THEN now() END, CASE WHEN p_updates THEN p_source END)
+    ON CONFLICT (email) DO NOTHING
+    RETURNING id, unsubscribe_token INTO v_id, v_token;
+    v_result := 'new';
   END IF;
-  INSERT INTO public.challenge_participants (email, session_hash, join_source, updates_consent, updates_consent_at, updates_consent_source)
-  VALUES (p_email, p_session_hash, p_source, p_updates, CASE WHEN p_updates THEN now() END, CASE WHEN p_updates THEN p_source END)
-  ON CONFLICT (email) DO NOTHING
-  RETURNING id, unsubscribe_token INTO v_id, v_token;
   IF v_id IS NULL THEN
     RETURN jsonb_build_object('result', 'exists');
   END IF;
   INSERT INTO public.challenge_completions (participant_id, challenge_id)
-  SELECT v_id, c.id FROM public.challenge_catalogue c WHERE c.id = ANY (p_completed);
-  RETURN jsonb_build_object('result', 'new', 'unsubscribe_token', v_token);
+  SELECT v_id, c.id FROM public.challenge_catalogue c WHERE c.id = ANY (p_completed)
+  ON CONFLICT DO NOTHING;
+  RETURN jsonb_build_object('result', v_result, 'unsubscribe_token', v_token);
 END;
 $$;
 
--- Does nothing for a browser that isn't a participant's.
+-- Does nothing for a browser that isn't a participant's, or for an unknown challenge. An error for only one
+-- of the two would show whether an email had already joined.
 CREATE FUNCTION public.challenge_complete(p_session_hash TEXT, p_challenge_id TEXT)
 RETURNS VOID LANGUAGE sql SET search_path = '' AS $$
   INSERT INTO public.challenge_completions (participant_id, challenge_id)
-  SELECT id, p_challenge_id FROM public.challenge_participants WHERE session_hash = p_session_hash
+  SELECT p.id, c.id FROM public.challenge_participants p JOIN public.challenge_catalogue c ON c.id = p_challenge_id
+  WHERE p.session_hash = p_session_hash
   ON CONFLICT DO NOTHING;
 $$;
 
@@ -139,7 +154,7 @@ BEGIN
   IF p_real_work IS NULL AND EXISTS (
     SELECT 1 FROM public.challenge_feedback WHERE challenge_id = p_challenge_id AND browser_hash = p_browser_hash
   ) THEN
-    -- Rated before joining. Update that rating, and keep it anonymous as promised.
+    -- Rated before joining. Update that rating, and keep it anonymous.
     v_participant := NULL;
     v_browser := p_browser_hash;
   ELSIF v_participant IS NULL THEN
@@ -163,9 +178,10 @@ BEGIN
 END;
 $$;
 
--- Deletes the signup, its completions and its answers.
-CREATE FUNCTION public.challenge_leave(p_session_hash TEXT)
+-- Deletes everything this browser sent: the signup with its completions and answers, and any anonymous rating.
+CREATE FUNCTION public.challenge_leave(p_session_hash TEXT, p_browser_hash TEXT)
 RETURNS VOID LANGUAGE sql SET search_path = '' AS $$
+  DELETE FROM public.challenge_feedback WHERE browser_hash IN (p_session_hash, p_browser_hash);
   DELETE FROM public.challenge_participants WHERE session_hash = p_session_hash;
 $$;
 
@@ -243,7 +259,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.challenge_take(text,integer,integer)', 'public.challenge_join(text,text,text,text,boolean,text[])',
     'public.challenge_complete(text,text)', 'public.challenge_answer(text,text,text,text,text,text)',
-    'public.challenge_leave(text)', 'public.challenge_unsubscribe(uuid,boolean)', 'public.challenge_public_counts()',
+    'public.challenge_leave(text,text)', 'public.challenge_unsubscribe(uuid,boolean)', 'public.challenge_public_counts()',
     'public.challenge_owner_report(integer)', 'public.challenge_owner_emails()'
   ]::REGPROCEDURE[] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f);

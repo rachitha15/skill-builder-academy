@@ -21,6 +21,7 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
   // As it was on arrival, so joining or finishing now doesn't change the page under the reader.
   const [wasJoined] = useState(joined);
   const [returning] = useState(joined && done.includes(challenge.id));
+  const [timesLeft, setTimesLeft] = useState(0); // Leaving clears the answers, so the question starts again.
   useEffect(() => finish(challenge.id), []);
   return (
     <>
@@ -56,8 +57,8 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
       </div>
       <p className="mt-4 leading-relaxed text-muted-foreground">AI can still get things wrong, even with good instructions. Read every draft before you send it.</p>
       <div className="mt-6 space-y-8 border-t border-border pt-6">
-        {returning && <RealWorkFollowUp challenge={challenge.id} question={challenge.question} />}
-        <ChallengeFeedback challenge={challenge.id} onRate={(rating) => analytics.track('usefulness_rated', { rating })} />
+        {returning && joined && <RealWorkFollowUp challenge={challenge.id} question={challenge.question} />}
+        <ChallengeFeedback key={timesLeft} challenge={challenge.id} onRate={(rating) => analytics.track('usefulness_rated', { rating })} />
         <section aria-label="90-day challenge">
           {!wasJoined && !joined && (
             <>
@@ -65,7 +66,7 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
               <p className="mb-5 mt-2 max-w-prose text-pretty leading-relaxed text-muted-foreground">I’m Rachitha. I’m trying to help 100 working professionals get better at AI in 90 days, with short challenges like this one. Joining is optional, and your card is yours either way.</p>
             </>
           )}
-          <JoinChallenge source="reply-test" next={<button type="button" onClick={backToCard} className={secondaryButton}>Back to my instructions</button>} />
+          <JoinChallenge source="reply-test" onLeft={() => setTimesLeft((n) => n + 1)} next={<button type="button" onClick={backToCard} className={secondaryButton}>Back to my instructions</button>} />
         </section>
       </div>
     </>

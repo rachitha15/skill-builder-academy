@@ -7,7 +7,13 @@ const URL = '/api/challenge';
 export type Result = 'ok' | 'invalid' | 'slow_down' | 'failed';
 type Action = ChallengeRequest extends infer R ? (R extends { visit: string } ? Omit<R, 'visit'> : never) : never;
 
-const visit = newId();
+// Kept from just before joining until the reply arrives. If the reply is lost, even a reload can try again as the same browser.
+const PENDING = 'untutorial-joining';
+const pending = {
+  read: () => { try { return localStorage.getItem(PENDING); } catch { return null; } },
+  write: (id: string | null) => { try { if (id) localStorage.setItem(PENDING, id); else localStorage.removeItem(PENDING); } catch { /* Storage can be blocked. */ } },
+};
+const visit = pending.read() ?? newId();
 /** Finished since the page loaded. Someone who finishes and then joins gets the credit. */
 const finished = new Set<string>();
 
@@ -61,8 +67,12 @@ export function send(action: Action, timeoutMs = 12_000): Promise<Result> {
   return result;
 }
 
-export const join = (details: { email: string; updates: boolean; source: Source; fax: string }) =>
-  send({ action: 'join', ...details, completed: [...finished] });
+export async function join(details: { email: string; updates: boolean; source: Source; fax: string }): Promise<Result> {
+  pending.write(visit);
+  const result = await send({ action: 'join', ...details, completed: [...finished] });
+  if (result === 'ok') pending.write(null);
+  return result;
+}
 
 /** Called when someone reaches the end. Only people who joined are recorded, and nothing waits for it. */
 export function finish(challenge: string): void {

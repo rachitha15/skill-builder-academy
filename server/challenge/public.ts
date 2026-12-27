@@ -6,10 +6,10 @@ import { DbError, sha256 } from './env.js';
 import { MAX_BODY, allowed, cookie, log, readCookie, sameOrigin } from './http.js';
 
 /** Proves which signup this browser made. Pages can't read it. */
-const MEMBER_COOKIE = 'untutorial_member';
+export const MEMBER_COOKIE = 'untutorial_member';
 /** Lets someone who hasn't joined change their own answer. Never linked to a signup. */
 const ANONYMOUS_COOKIE = 'untutorial_feedback';
-const PATH = '/api/challenge';
+export const PATH = '/api/challenge';
 const YEAR = 365;
 const JOINS_PER_HOUR = 40;
 const ANSWERS_PER_HOUR = 90;
@@ -21,9 +21,9 @@ const refuse = (status: number, error: string) => json(status, { ok: false, erro
 /** Trimmed and lower case. Dots and +tags stay, because they can belong to different people. Null if it can't be an email. */
 export function normaliseEmail(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const email = value.normalize('NFC').trim().toLowerCase();
+  const email = value.normalize('NFC').replace(/’/g, "'").trim().toLowerCase(); // Phone keyboards curl the apostrophe in o'brien@.
   // The first character can't start a spreadsheet formula, so exported emails are safe to open.
-  const shape = /^[\p{L}\p{N}_][^\s@<>()[\]\\,;:"'`\p{C}]{0,63}@(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}\p{N}-]{2,63}$/u;
+  const shape = /^[\p{L}\p{N}_][^\s@<>()[\]\\,;:"`\p{C}]{0,63}@(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}\p{N}-]{2,63}$/u;
   return email.length <= 254 && shape.test(email) && !email.includes('..') && !email.includes('.@') ? email : null;
 }
 
@@ -117,14 +117,19 @@ async function run(input: ChallengeRequest, request: Request, { rpc, email, sign
   switch (input.action) {
     case 'join': {
       // Signed with the server's key, so nobody can work it out from the email. A retry gets the same one.
-      const fresh = sign(`member\n${input.email}`, input.visit);
-      let keep = fresh;
+      // A browser that has one keeps it, whatever happens: a change would show whether its first email was new.
+      const keep = member ?? sign(`member\n${input.email}`, input.visit);
       if (!input.fax) {
         const { result, unsubscribe_token } = await rpc<{ result: 'new' | 'retry' | 'exists' | 'already_here'; unsubscribe_token?: string }>('challenge_join', {
-          p_email: input.email, p_session_hash: sha256(fresh), p_current_hash: memberHash, p_source: input.source, p_updates: input.updates, p_completed: input.completed,
+          p_email: input.email, p_session_hash: sha256(keep), p_current_hash: memberHash, p_source: input.source, p_updates: input.updates, p_completed: input.completed,
         });
-        if (result === 'already_here') keep = member!;
-        if (result === 'new' && input.updates && email) await sendWelcome(email, input.email, unsubscribe_token!);
+        if (result === 'new' && input.updates && email) {
+          await sendWelcome(email, {
+            to: input.email, origin: new URL(request.url).origin, token: unsubscribe_token!,
+            // Once a month at most, even for someone who leaves and joins again, so nobody can use this to flood an inbox.
+            maySend: () => rpc<boolean>('challenge_take', { p_bucket: `welcome:${sign('welcome', input.email)}`, p_limit: 1, p_window_seconds: 30 * 86_400 }),
+          });
+        }
       }
       // An email that had already joined gets this same answer, and a token that opens nothing.
       return [secret(MEMBER_COOKIE, keep), remember({ ...state, joined: true, done: done(input.completed) })];
@@ -147,8 +152,10 @@ async function run(input: ChallengeRequest, request: Request, { rpc, email, sign
         : { ...state, realWork: { ...state.realWork, [input.challenge]: input.answer } };
       return [remember(next), ...(anonymous && anonymous !== known ? [secret(ANONYMOUS_COOKIE, anonymous)] : [])];
     }
-    case 'leave':
-      if (memberHash) await rpc('challenge_leave', { p_session_hash: memberHash });
-      return [secret(MEMBER_COOKIE, '', 0), remember(emptyState())];
+    case 'leave': {
+      const anonymous = token(ANONYMOUS_COOKIE);
+      if (memberHash || anonymous) await rpc('challenge_leave', { p_session_hash: memberHash, p_browser_hash: anonymous && sha256(anonymous) });
+      return [secret(MEMBER_COOKIE, '', 0), secret(ANONYMOUS_COOKIE, '', 0), remember(emptyState())];
+    }
   }
 }

@@ -40,14 +40,18 @@ The homepage then shows "Starts 4 January 2027", "Day 1 of 90" and so on, changi
 
 ### 4. Welcome email (optional)
 
-Nothing is sent until you add both of these in Vercel. The code is written for [Resend](https://resend.com), which needs an account and a domain you've verified there.
+Nothing is sent until you add both of these in Vercel, for **Production** only. The code is written for [Resend](https://resend.com), which needs an account and a domain you've verified there.
 
 | Name | Value |
 |---|---|
 | `CHALLENGE_EMAIL_API_KEY` | A Resend key that can only send |
 | `CHALLENGE_EMAIL_FROM` | `Rachitha <hello@untutorial.in>`, at the domain you verified |
 
-It sends one short email, and only to people who tick the box. If it fails, the signup still counts. The page never says that an email was sent.
+It sends one short email, and only to people who tick the box. An address gets at most one a month, however often it joins. If it fails, the signup still counts. The page never says that an email was sent.
+
+### Bringing the courses back
+
+The homepage section, with the progress numbers, day counter and signup, shows only in launch mode. With `VITE_LAUNCH_MODE` set to `full`, people can join, answer and leave only at the end of the Reply Test.
 
 ## Your dashboard
 
@@ -76,9 +80,11 @@ A "Yes" to "Was this challenge useful?" never counts as helped. The public numbe
 | `challenge_participants` | Email, signup time and place, whether and when they agreed to emails, a hash of the browser's code |
 | `challenge_completions` | Who finished which challenge, once each |
 | `challenge_feedback` | Rating, optional comment and real-work answer, once per person or anonymous browser for each challenge |
-| `challenge_rate_limits` | A scrambled form of the network address, deleted after an hour the next time anyone sends something |
+| `challenge_rate_limits` | A scrambled form of the network address, deleted after an hour the next time anyone sends something. If the welcome email is on, also a scrambled form of the email address for 30 days, so it isn't emailed twice. |
 
-Cookies are set only when someone joins or sends feedback. One readable cookie remembers what they did, so the page doesn't ask twice. It holds no email. **Leave** deletes the signup and its answers. Ratings given before joining were promised as anonymous, so they stay anonymous and aren't deleted.
+Cookies are set only when someone joins or sends feedback. One readable cookie remembers what they did, so the page doesn't ask twice. It holds no email. **Leave** deletes everything that browser sent: the signup, its answers and any rating given before joining. The delete button in an email removes the signup and the answers saved with it. It can't find a rating given before joining, because that was never linked to the email, and the page says so.
+
+While someone is joining, the browser keeps a random code in `localStorage` (`untutorial-joining`) until the reply arrives, so trying again after a dropped connection still counts as the same browser.
 
 Server logs hold the action and its result, never an email, comment or address.
 
@@ -106,7 +112,7 @@ There was no owner login to reuse. One password, checked on the server, was smal
 `npm run dev` has no server functions. To run the whole thing with a throwaway database in memory:
 
 ```bash
-npm i --no-save @electric-sql/pglite
+npm i --no-save @electric-sql/pglite playwright && npx playwright install chromium
 ```
 
 ```bash
@@ -121,4 +127,4 @@ npm test
 node scripts/challenge-e2e.mjs
 ```
 
-The last one also needs Playwright. It checks the counts, limits, permissions and dashboard, then uses the pages in a browser. It never uses a live project.
+The last one checks the counts, limits, permissions and dashboard, then uses the pages in a browser. It never uses a live project.

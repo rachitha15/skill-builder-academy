@@ -8,9 +8,15 @@ export const unsubscribeUrl = (origin: string, token: string) => `${origin}/api/
  * One welcome email, only to people who ticked the box, and only if an email service is set up
  * (docs/challenge/README.md). A failure never affects the signup, and the page never says an email was sent.
  */
-export async function sendWelcome(settings: NonNullable<Env['email']>, to: string, token: string): Promise<void> {
-  const stop = unsubscribeUrl(SITE, token);
-  const sending = fetch('https://api.resend.com/emails', {
+export async function sendWelcome(settings: NonNullable<Env['email']>, { to, origin, token, maySend }: {
+  to: string;
+  /** The site they joined on, because its database is the one that knows this token. */
+  origin: string;
+  token: string;
+  maySend: () => Promise<boolean>;
+}): Promise<void> {
+  const stop = unsubscribeUrl(origin, token);
+  const send = () => fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${settings.apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -21,7 +27,8 @@ export async function sendWelcome(settings: NonNullable<Env['email']>, to: strin
       headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     }),
     signal: AbortSignal.timeout(5_000),
-  }).then((r) => log('welcome_email', r.ok ? 'ok' : `http_${r.status}`), () => log('welcome_email', 'unreachable'));
+  }).then((r) => (r.ok ? 'ok' : `http_${r.status}`));
+  const sending = maySend().then((ok) => (ok ? send() : 'already_sent')).then((outcome) => log('welcome_email', outcome), () => log('welcome_email', 'failed'));
 
   // Finish after replying, so the wait doesn't show whether an email was new. This is what @vercel/functions' waitUntil does.
   const context = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } | undefined } | undefined>)[Symbol.for('@vercel/request-context')]?.get?.();

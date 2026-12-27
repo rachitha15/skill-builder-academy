@@ -45,10 +45,11 @@ afterEach(() => {
 describe("emails", () => {
   it("trims and lower-cases, and keeps dots and tags", () => {
     expect(normaliseEmail("  Asha.K+ai@Example.CO.in \n")).toBe("asha.k+ai@example.co.in");
+    expect(normaliseEmail("siobhan.o’brien@example.com")).toBe("siobhan.o'brien@example.com");
     expect(normaliseEmail("名前@例え.jp")).toBe("名前@例え.jp");
   });
   it.each([
-    "", "a", "a@b", "a@b.", "@b.com", "a b@c.com", "a@b..com", "a..b@c.com", "a.@c.com", "a@@b.com", "a@-b.com", "a@b.com,c@d.com", "<a@b.com>", "a@b.com\u0000x", "=1+1@b.com", "+a@b.com", "-a@b.com", "@sum@b.com",
+    "", "a", "a@b", "a@b.", "@b.com", "a b@c.com", "a@b..com", "a..b@c.com", "a.@c.com", "a@@b.com", "a@-b.com", "a@b.com,c@d.com", "<a@b.com>", "a@b.com\u0000x", "=1+1@b.com", "+a@b.com", "-a@b.com", "@sum@b.com", "'a@b.com",
     `${"a".repeat(65)}@b.com`, `a@${"b.".repeat(130)}com`, null, 5, ["a@b.com"], { email: "a@b.com" },
   ])("refuses %j", (value) => expect(normaliseEmail(value)).toBeNull());
 });
@@ -123,6 +124,8 @@ describe("requests from the page", () => {
     };
     expect(await bucket("203.0.113.9")).toMatch(/^join:[0-9a-f]{64}$/);
     expect(await bucket("2001:db8:1:2:aaaa::1")).toBe(await bucket("2001:db8:1:2:bbbb::9"));
+    expect(await bucket("2600:3c00::5:1:1:1")).toBe(await bucket("2600:3c00:0:0:6:1:1:1"));
+    expect(await bucket("2600:3c00::1")).not.toBe(await bucket("2600:3c00:0:1::1"));
     expect(await bucket("203.0.113.9")).not.toBe(await bucket("203.0.113.10"));
   });
   it.each([[new DbError("unreachable"), 503], [new DbError("23505"), 503], [new DbError("23503"), 400], [new Error("Key (email)=(asha@example.com) exists"), 503]])("reports %s without detail", async (error, status) => {
@@ -157,7 +160,8 @@ describe("requests from the page", () => {
     const response = await act({ visit: VISIT, action: "leave" }, makeEnv(), { cookie: `untutorial_member=${"b".repeat(64)}; ${STATE_COOKIE}=${writeState({ joined: true, done: ["reply-test"], useful: {}, realWork: { "reply-test": "helped" } })}` });
     expect(did("challenge_leave")).toHaveLength(1);
     expect(cookies(response)[0]).toMatch(/^untutorial_member=; Path=\/api\/challenge; Max-Age=0;/);
-    expect(readState(cookies(response)[1].split(";")[0])).toEqual(emptyState());
+    expect(cookies(response)[1]).toMatch(/^untutorial_feedback=;.*Max-Age=0/);
+    expect(readState(cookies(response)[2].split(";")[0])).toEqual(emptyState());
   });
 });
 
@@ -190,6 +194,17 @@ describe("welcome email", () => {
     expect(mail.text).toContain(`${SITE}/api/unsubscribe?t=${TOKEN}`);
     expect(mail.headers["List-Unsubscribe"]).toContain(TOKEN);
     expect(logs).not.toMatch(/asha/);
+  });
+  it("goes to one address once a month, and its stop link opens the site they joined on", async () => {
+    const sent = vi.fn(async (_url: string, _init: { body: string }) => new Response("{}"));
+    vi.stubGlobal("fetch", sent);
+    const env = makeEnv({}, { email: { apiKey: "k", from: "R <r@example.com>" } });
+    await act({ ...JOIN, updates: true }, env);
+    expect(did("challenge_take").at(-1)).toEqual({ p_bucket: expect.stringMatching(/^welcome:[0-9a-f]{64}$/), p_limit: 1, p_window_seconds: 2_592_000 });
+    expect(sent.mock.calls[0][1].body).toContain(`${SITE}/api/unsubscribe?t=${TOKEN}`);
+    const rpc = (async (name: string, args?: Record<string, unknown>) => (String(args?.p_bucket).startsWith("welcome:") ? false : env.rpc!(name, args))) as Rpc;
+    expect((await act({ ...JOIN, updates: true }, { ...env, rpc })).status).toBe(200);
+    expect(sent).toHaveBeenCalledTimes(1);
   });
   it("can fail without affecting the signup", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network"); }));

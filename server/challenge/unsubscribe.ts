@@ -1,5 +1,7 @@
 import type { Env } from './env.js';
-import { escapeHtml, htmlPage, log } from './http.js';
+import { STATE_COOKIE } from '../../src/features/challenge/contract.js';
+import { cookie, escapeHtml, htmlPage, log } from './http.js';
+import { MEMBER_COOKIE, PATH } from './public.js';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const tokenOf = (request: Request) => {
@@ -15,7 +17,7 @@ export function getUnsubscribe(request: Request): Response {
   if (!token) return badLink();
   const button = (action: string, label: string, plain = '') =>
     `<form method="post" action="?t=${escapeHtml(token)}"><button class="${plain}" name="action" value="${action}">${label}</button></form>`;
-  return htmlPage('Challenge emails', `<h1>Stop challenge emails?</h1><p>You’ll stay in the 90-day challenge, but I won’t email you about it.</p>${button('stop', 'Stop emails')}<h2>Or leave completely</h2><p>This deletes your email and your answers. It can’t be undone.</p>${button('delete', 'Delete my email and answers', 'plain')}`);
+  return htmlPage('Challenge emails', `<h1>Stop challenge emails?</h1><p>You’ll stay in the 90-day challenge, but I won’t email you about it.</p>${button('stop', 'Stop emails')}<h2>Or leave completely</h2><p>This deletes your email and the answers saved with it. It can’t be undone.</p>${button('delete', 'Delete my email and answers', 'plain')}`);
 }
 
 /** Needs no Origin check: the code in the link is the proof, and mail apps post here themselves (one-click unsubscribe). */
@@ -33,6 +35,9 @@ export async function postUnsubscribe(request: Request, env: Env): Promise<Respo
     return failed();
   }
   return remove
-    ? htmlPage('Deleted', '<h1>Deleted</h1><p>Your email and answers are gone. You can still use every challenge without joining.</p>')
+    ? htmlPage('Deleted', '<h1>Deleted</h1><p>Your email and the answers saved with it are gone. You can still use every challenge without joining.</p><p class="dim">A rating you gave before joining isn’t linked to your email, so I can’t find it from here. If a page still says you’ve joined, press Leave there. That deletes everything sent from that browser.</p>', {
+        // So this browser doesn't go on saying it has joined.
+        headers: [['Set-Cookie', cookie(request, MEMBER_COOKIE, '', { path: PATH, days: 0 })], ['Set-Cookie', cookie(request, STATE_COOKIE, '', { path: '/', days: 0, readable: true })]],
+      })
     : htmlPage('Emails stopped', '<h1>Done. No more challenge emails.</h1><p>You’re still in the challenge, and every challenge stays free.</p>');
 }

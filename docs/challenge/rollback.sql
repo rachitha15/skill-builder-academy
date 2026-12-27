@@ -6,7 +6,7 @@ DROP FUNCTION IF EXISTS public.challenge_owner_emails();
 DROP FUNCTION IF EXISTS public.challenge_owner_report(INTEGER);
 DROP FUNCTION IF EXISTS public.challenge_public_counts();
 DROP FUNCTION IF EXISTS public.challenge_unsubscribe(UUID, BOOLEAN);
-DROP FUNCTION IF EXISTS public.challenge_leave(TEXT);
+DROP FUNCTION IF EXISTS public.challenge_leave(TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.challenge_answer(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.challenge_complete(TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.challenge_join(TEXT, TEXT, TEXT, TEXT, BOOLEAN, TEXT[]);

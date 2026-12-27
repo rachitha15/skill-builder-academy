@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { getCounts, useBrowserState } from '@/features/challenge/api';
 import { RealWorkFollowUp } from '@/features/challenge/ChallengeFeedback';
@@ -50,19 +51,28 @@ export function ChallengeSection() {
 
 function Progress() {
   const [counts, setCounts] = useState<PublicCounts | null | 'loading'>('loading');
-  const load = useCallback(() => {
+  const [retrying, setRetrying] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const goal = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
     let current = true;
-    setCounts('loading');
     void getCounts().then((c) => { if (current) setCounts(c); });
     return () => { current = false; };
   }, []);
-  useEffect(load, [load]);
+  const retry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    const next = await getCounts();
+    const focused = !!button.current && button.current === document.activeElement;
+    flushSync(() => { setRetrying(false); setCounts(next); });
+    if (next && focused) goal.current?.focus(); // The button is gone, so leave the keyboard on the numbers.
+  };
 
   if (counts === null) {
     return (
       <div role="status" className="min-w-0 self-center leading-relaxed text-muted-foreground">
         <p>The live progress numbers aren’t available right now.</p>
-        <button type="button" onClick={load} className={cn('inline-flex min-h-11 items-center rounded underline underline-offset-4 hover:text-foreground', focusRing)}>Try again</button>
+        <button ref={button} type="button" aria-disabled={retrying} onClick={() => void retry()} className={cn('inline-flex min-h-11 items-center rounded underline underline-offset-4 hover:text-foreground', focusRing)}>{retrying ? 'Trying…' : 'Try again'}</button>
       </div>
     );
   }
@@ -70,7 +80,7 @@ function Progress() {
   const helped = counts === 'loading' ? 0 : counts.helped;
   return (
     <div className="min-w-0 self-center" aria-busy={counts === 'loading'} data-testid="progress">
-      <p id="goal" className="leading-relaxed"><strong className="mr-1 font-display text-2xl text-primary">{show('helped')}</strong> of {GOAL} people say a challenge helped with their real work</p>
+      <p ref={goal} id="goal" tabIndex={-1} className="leading-relaxed outline-none"><strong className="mr-1 font-display text-2xl text-primary">{show('helped')}</strong> of {GOAL} people say a challenge helped with their real work</p>
       <div role="progressbar" aria-labelledby="goal" aria-valuemin={0} aria-valuemax={GOAL} aria-valuenow={counts === 'loading' ? undefined : Math.min(GOAL, helped)} className="mt-3 h-2 overflow-hidden rounded-full bg-muted forced-color-adjust-none">
         <div className="h-full rounded-full bg-primary forced-colors:bg-[Highlight]" style={{ width: `${Math.min(100, (helped / GOAL) * 100)}%` }} />
       </div>

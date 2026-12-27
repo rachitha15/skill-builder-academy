@@ -7,7 +7,7 @@ VITE_LAUNCH_MODE="reply-test"   # launch mode
 VITE_LAUNCH_MODE="full"         # the full site with its courses
 ```
 
-**To bring the courses back**, change the value to `full` and deploy. Nothing else needs undoing. The setting is read when the site is built, so every change needs a new deployment. A variable with the same name in Vercel's settings overrides the file. A misspelt or blank value stops the build.
+**To bring the courses back**, change the value to `full` and deploy. Nothing else needs undoing. The homepage section for the 90-day challenge shows only in launch mode, so it goes too: see `docs/challenge/README.md`. The setting is read when the site is built, so every change needs a new deployment. A variable with the same name in Vercel's settings overrides the file. A misspelt or blank value stops the build.
 
 ## What each address shows
 

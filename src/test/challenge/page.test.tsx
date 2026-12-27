@@ -96,8 +96,8 @@ describe("joining", () => {
     expect(posts).toEqual([]);
   });
   it.each([
-    [() => Response.json({}, { status: 503 }), /you haven’t joined yet/], [() => Promise.reject(new TypeError("offline")), /you haven’t joined yet/],
-    [() => new Response("<!doctype html>"), /you haven’t joined yet/], [() => Response.json({}, { status: 429 }), /Try again in an hour/],
+    [() => Response.json({}, { status: 503 }), /couldn’t confirm that you’ve joined/], [() => Promise.reject(new TypeError("offline")), /couldn’t confirm that you’ve joined/],
+    [() => new Response("<!doctype html>"), /couldn’t confirm that you’ve joined/], [() => Response.json({}, { status: 429 }), /Try again in an hour/],
   ])("keeps what was typed after failure %#, and works on the next try", async (failure, message) => {
     api({ replies: [failure, () => Response.json({ ok: true })] });
     form();
@@ -117,7 +117,7 @@ describe("joining", () => {
     press("Leave");
     expect(posts).toEqual([]);
     press("Leave and delete");
-    await screen.findByText(/signup from this browser and its answers are deleted/);
+    await screen.findByText(/Everything sent from this browser is deleted/);
     expect(posts[0]).toMatchObject({ action: "leave" });
   });
 });
@@ -164,7 +164,7 @@ describe("feedback", () => {
     render(<RealWorkFollowUp challenge="reply-test" question="Tried it?" />);
     expect(screen.getByRole("button", { name: "Not yet" }).getAttribute("aria-pressed")).toBe("true");
     press("Tried it; it helped");
-    await screen.findByText(/That’s what the 100 is for/);
+    await screen.findByText(/I’m glad it helped/);
     expect(posts[0]).toMatchObject({ action: "real-work", challenge: "reply-test", answer: "helped" });
   });
 });

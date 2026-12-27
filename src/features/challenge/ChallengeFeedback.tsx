@@ -22,25 +22,32 @@ function Choices<T extends string>({ question, options, saved, onPick, thanks }:
   const id = useId();
   const [picked, setPicked] = useState<T | undefined>(saved);
   const [status, setStatus] = useState<Status>('idle');
+  const [retrying, setRetrying] = useState(false);
   const latest = useRef(0);
-  const pick = async (answer: T) => {
+  const group = useRef<HTMLDivElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const pick = async (answer: T, retry = false) => {
     const turn = ++latest.current;
+    setRetrying(retry);
     setPicked(answer);
     setStatus('saving');
     const result = await onPick(answer);
-    if (turn === latest.current) setStatus(result);
+    if (turn !== latest.current) return;
+    // "Try again" is about to go. Leave the keyboard on the answer it saved.
+    if (result === 'ok' && again.current && again.current === document.activeElement) group.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
+    setStatus(result);
   };
   return (
     <>
       <p id={id} className="font-semibold">{question}</p>
-      <div role="group" aria-labelledby={id} className="mt-2 flex flex-wrap gap-2">
+      <div ref={group} role="group" aria-labelledby={id} className="mt-2 flex flex-wrap gap-2">
         {options.map(([answer, label]) => (
           <button key={answer} type="button" aria-pressed={picked === answer} onClick={() => void pick(answer)} className={cn(secondaryButton, picked === answer && 'border-primary bg-primary/15')}>{label}</button>
         ))}
       </div>
       <p role="status" className={cn('leading-relaxed', status !== 'idle' && 'mt-2')}>
         {status === 'saving' ? 'Saving…' : status === 'ok' && picked ? thanks(picked) : FAILED[status]}
-        {FAILED[status] && picked && <button type="button" onClick={() => void pick(picked)} className={cn('ml-2 inline-flex min-h-11 min-w-11 items-center rounded underline underline-offset-4', focusRing)}>Try again</button>}
+        {picked && (FAILED[status] || (retrying && status === 'saving')) && <button ref={again} type="button" aria-disabled={status === 'saving'} onClick={() => status !== 'saving' && void pick(picked, true)} className={cn('ml-2 inline-flex min-h-11 min-w-11 items-center rounded underline underline-offset-4', focusRing)}>Try again</button>}
       </p>
     </>
   );
@@ -69,10 +76,15 @@ function Comment({ challenge, useful }: { challenge: string; useful: Useful }) {
   const id = useId();
   const [text, setText] = useState('');
   const [status, setStatus] = useState<Status>('idle');
+  const [sent, setSent] = useState(false); // Once one is saved, sending an empty box removes it.
+  const comment = text.trim();
+  const removing = sent && !comment;
   const save = async () => {
-    if (status === 'saving' || !text.trim()) return;
+    if (status === 'saving' || (!comment && !sent)) return;
     setStatus('saving');
-    setStatus(await send({ action: 'feedback', challenge, useful, comment: text.trim() }));
+    const result = await send({ action: 'feedback', challenge, useful, comment });
+    setStatus(result);
+    if (result === 'ok') setSent(!!comment);
   };
   return (
     <div className="mt-4 max-w-md">
@@ -82,8 +94,8 @@ function Comment({ challenge, useful }: { challenge: string; useful: Useful }) {
         className={cn('mt-2 block w-full rounded-md border border-foreground/40 bg-background px-4 py-3 text-base text-foreground', focusRing)} />
       <p id={`${id}-note`} className="mt-1 text-sm leading-relaxed text-muted-foreground">Please leave out names and anything from a real email. A cookie lets you change your answer later.</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void save()} disabled={!text.trim()} className={secondaryButton}>{status === 'saving' ? 'Sending…' : 'Send comment'}</button>
-        <p role="status">{status === 'ok' ? 'Sent. Thank you.' : FAILED[status]}</p>
+        <button type="button" onClick={() => void save()} disabled={!comment && !sent && status !== 'ok'} className={secondaryButton}>{status === 'saving' ? 'Saving…' : removing ? 'Remove comment' : 'Send comment'}</button>
+        <p role="status">{status === 'ok' ? (sent ? 'Sent. Thank you.' : 'Removed.') : FAILED[status]}</p>
       </div>
     </div>
   );
@@ -100,7 +112,7 @@ export function RealWorkFollowUp({ challenge, question }: { challenge: string; q
         thanks={(answer) => ({
           not_yet: 'Saved. Come back and tell me when you have.',
           did_not_help: 'Saved. That’s useful to know. Thank you.',
-          helped: 'Saved. That’s what the 100 is for. Thank you!',
+          helped: 'Saved. I’m glad it helped. Thank you!',
         })[answer]}
       />
     </section>
