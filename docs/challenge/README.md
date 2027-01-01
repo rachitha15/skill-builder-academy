@@ -2,7 +2,7 @@
 
 Optional signup, feedback, public progress and a private owner page. The Reply Test and every future challenge work without any of it.
 
-**Status: built and tested against a throwaway database. Not set up on the live site.** Until the steps below are done, the homepage says "The live progress numbers aren't available right now" and joining says it couldn't be confirmed.
+**Status: the tables are in the live Supabase project and the settings are in Vercel. The feature itself is not live until this branch is merged.** If a setting is missing or the database is paused, the homepage says "The live progress numbers aren't available right now" and joining says it couldn't be confirmed.
 
 ## Set it up
 
@@ -24,7 +24,7 @@ Open the project, then **Settings**, then **Environment Variables**. Mark the la
 
 The secret key can read and change everything in the Supabase project. Don't put it in `.env`, a `VITE_` name, a message or a screenshot.
 
-**Choose the environment carefully.** Tick **Production** for the live values. If you tick **Preview** with the same values, signups made while testing a preview go into the live numbers. To test a preview properly, use a second free Supabase project and give Preview that project's values.
+**Production and Preview share one database here.** It's simpler, but signups made on a preview count in the live numbers, so press **Leave** after testing. To keep them apart, use a second free Supabase project and give Preview that project's values.
 
 Settings apply to new deployments only, so redeploy after adding them.
 
