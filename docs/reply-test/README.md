@@ -44,10 +44,10 @@ cd supabase/functions/reply-test && deno check index.ts
 
 | Screen | What happens |
 |---|---|
-| 1. Meet your AI intern | A situation, the facts, and a draft that is correct but padded. |
+| 1. Meet your AI intern | A closed "Join first" panel for the 90-day challenge, then a situation, the facts, and a draft that is correct but padded. |
 | 2. What would you change before sending this? | Up to two of four preferences, or "I'm happy with this version". The email changes with each tap, and new words are marked. |
 | 3. Your intern remembered | A different email with different facts, written with and without the same preferences. One optional tap, which can be changed: which would you send? Either answer is fine. |
-| 4. Take your intern with you | A card to copy: their preferences, four rules, and a list of what to tell the AI for each email. Short, closed guides for ChatGPT and Claude. |
+| 4. Take your intern with you | A card to copy: their preferences, four rules, and a list of what to tell the AI for each email. Short, closed guides for ChatGPT and Claude, then an optional signup. Once the card is copied, the main button leads to that signup. |
 
 Someone who is happy with the first draft isn't told that feedback was remembered. They see the usual draft beside one with a single instruction added. If they prefer that one, its instruction goes on their card.
 
@@ -138,7 +138,7 @@ They go to the Vercel Analytics the site already uses, as page views. Vercel's c
 
 | Page | Meaning |
 |---|---|
-| `/reply-test/start/…` | Opened the exercise, and where from: `instagram`, `linkedin`, `direct` or `other`. Share links ending `?source=linkedin` to use this. |
+| `/reply-test/start/…` | Opened the exercise, and where from: `instagram`, `linkedin`, `youtube`, `direct` or `other`. The label carries over from the homepage. For the links to share, see "Links to share" in `docs/challenge/README.md`. |
 | `/reply-test/feedback/…` | Tapped a choice: `status`, `short`, `plain`, `formal` or `as_is` |
 | `/reply-test/rewrite-seen` | Saw the first rewrite |
 | `/reply-test/second-email/…` | Reached the second email, and how long it took from the start |

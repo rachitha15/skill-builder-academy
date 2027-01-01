@@ -88,7 +88,7 @@ describe("analytics", () => {
   });
   it("reduces time and source to labels", () => {
     expect([5, 45, 75, 100, 400].map((s) => durationBucket(s * 1000))).toEqual(["under-30s", "30-60s", "60-90s", "90-180s", "over-180s"]);
-    expect(["", "?utm_source=LinkedIn", "?source=me@x.com"].map(sourceFrom)).toEqual(["direct", "linkedin", "other"]);
+    expect(["", "?utm_source=LinkedIn", "?source=youtube", "?source=me@x.com"].map(sourceFrom)).toEqual(["direct", "linkedin", "youtube", "other"]);
   });
 });
 

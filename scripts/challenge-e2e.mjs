@@ -246,7 +246,7 @@ try {
     'anonymous visitor': async () => {
       const { context, page, problems, api } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
       await page.goto(launch ? base : `${base}/reply-test`);
-      if (launch) await page.getByRole('link', { name: 'Meet your intern' }).click();
+      if (launch) await page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
       const card = await toCard(page);
       await button(page, 'Copy my instructions').click();
       await button(page, 'Copied').waitFor();
@@ -264,6 +264,96 @@ try {
       check('a comment can be taken back', (await sees(page, 'Removed.')) && (await count('challenge_feedback', "comment = 'Short and clear'")) === 0);
       check('anonymous feedback and comment are saved, apart from signups', saved && commented && !problems.length, problems.join());
       await context.close();
+    },
+    'invited inside the exercise': async () => {
+      const { context, page, problems } = await open();
+      await page.addInitScript(() => {
+        window.steps = [];
+        let hook;
+        window.va = (kind, value) => { if (kind === 'beforeSend') hook = value; else if (hook) window.steps.push(new URL(hook({ url: location.href }).url).pathname); };
+      });
+      await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }); });
+      await page.goto(`${base}${launch ? '/' : '/reply-test'}?source=linkedin`);
+      if (launch) await page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
+      const inside = page.url().endsWith('/reply-test?source=linkedin');
+      await toCard(page);
+      await page.waitForTimeout(500); // Taps are ignored just after a change, and Playwright scrolls about while it waits.
+      await button(page, 'Copy my instructions').click();
+      await page.waitForTimeout(500);
+      await button(page, 'Join challenge').click();
+      await page.waitForTimeout(150);
+      const ready = (await page.evaluate(() => document.activeElement?.getAttribute('name'))) === 'email' && (await button(page, 'Join challenge').count()) === 0 && (await page.getByLabel('Your email').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight - 70; }));
+      await page.keyboard.type('invited@example.com');
+      await page.keyboard.press('Enter');
+      await sees(page, 'You’re in. Thank you!');
+      const steps = await page.evaluate(() => window.steps);
+      check('after copying, the main button leads to joining', ready && (await count('challenge_participants', "email = 'invited@example.com'")) === 1 && !problems.length, problems.join());
+      check('visits and joins are counted by where people came from, with nothing personal', inside && steps.filter((s) => s.startsWith('/challenge/')).join() === `${launch ? '/challenge/visit/linkedin,' : ''}/challenge/joined/linkedin` && steps.includes('/reply-test/start/linkedin') && !steps.join().includes('invited'), steps.join());
+      await context.close();
+
+      // The invitation: not under a double tap, gone while the form is in view, back when it isn't, never after leaving.
+      const invite = await open({ hasTouch: true });
+      await invite.page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }); });
+      await invite.page.goto(`${base}/reply-test`);
+      await toCard(invite.page);
+      await invite.page.waitForTimeout(500);
+      const box = await button(invite.page, 'Copy my instructions').boundingBox();
+      for (let i = 0; i < 2; i++) { await invite.page.touchscreen.tap(box.x + box.width / 2, box.y + 20); await invite.page.waitForTimeout(150); }
+      const still = (await invite.page.evaluate(() => scrollY)) === 0;
+      const offered = [];
+      const offer = async () => { await invite.page.waitForTimeout(200); offered.push(await button(invite.page, 'Join challenge').count()); };
+      await offer();
+      await invite.page.waitForTimeout(350);
+      await button(invite.page, 'Join challenge').click();
+      await offer();
+      await invite.page.evaluate(() => scrollTo(0, 0));
+      await offer();
+      await button(invite.page, 'Join challenge').click();
+      await invite.page.keyboard.type('brief@example.com');
+      await invite.page.keyboard.press('Enter');
+      await sees(invite.page, 'You’re in. Thank you!');
+      await invite.page.reload();
+      await invite.page.waitForTimeout(500);
+      await button(invite.page, 'Copy my instructions').click();
+      await button(invite.page, 'Leave').click();
+      await button(invite.page, 'Leave and delete').click();
+      await sees(invite.page, /Everything sent from this browser is deleted/);
+      await invite.page.evaluate(() => scrollTo(0, 0));
+      await offer();
+      check('the invitation to join appears only when it helps', still && offered.join() === '1,0,1,0', `${still} ${offered}`);
+      await invite.context.close();
+
+      if (launch) {
+        const back = await open();
+        await back.page.goto(`${base}/?source=instagram`);
+        await back.page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
+        await back.page.getByRole('link', { name: 'Untutorial home' }).click();
+        await back.page.getByRole('heading', { level: 1, name: 'Join my 90-day AI challenge' }).waitFor();
+        check('where someone came from survives the logo link', back.page.url() === `${base}/?source=instagram`, back.page.url());
+        await back.context.close();
+      }
+
+      const moved = await open();
+      await moved.page.route('**/api/challenge', async (r) => { await new Promise((k) => setTimeout(k, 500)); await r.fulfill({ status: 500, json: {} }); });
+      await moved.page.goto(`${base}/reply-test`);
+      await moved.page.getByText('Join first').click();
+      await moved.page.getByLabel('Your email').fill('moved@example.com');
+      await button(moved.page, 'Join the challenge').click();
+      await toCard(moved.page);
+      check('a signup that fails after moving on is mentioned at the end', await sees(moved.page, /couldn’t confirm that you’ve joined/));
+      await moved.context.close();
+
+      const early = await open();
+      await early.page.goto(`${base}/reply-test`);
+      await early.page.getByText('Join first').click();
+      await early.page.getByLabel('Your email').fill('early@example.com');
+      await button(early.page, 'Join the challenge').click();
+      const welcomed = await sees(early.page, 'You’re in. Thank you!');
+      const stale = await early.page.getByText(/Join first|at the end/).count();
+      await toCard(early.page);
+      await early.page.waitForTimeout(300);
+      check('joining on the first screen works, and the finish is credited', welcomed && !stale && (await early.page.getByLabel('Your email').count()) === 0 && (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'early@example.com'")) === 1);
+      await early.context.close();
     },
     'joining at the end': async () => {
       const { context, page, problems, api } = await open();
@@ -481,7 +571,7 @@ try {
     await button(page, 'Join the challenge').click();
     const welcomed = await sees(page, 'You’re in. Thank you!');
     await shot(page, 'home-joined');
-    await page.getByRole('link', { name: 'Try Challenge #1' }).click();
+    await page.getByRole('link', { name: 'Start Challenge #1' }).click();
     await page.getByRole('heading', { level: 1, name: 'Meet your AI intern' }).waitFor();
     await toCard(page);
     await page.waitForTimeout(300);

@@ -43,20 +43,22 @@ describe("the flag", () => {
 });
 
 describe("launch mode", () => {
-  it("home promotes only the Reply Test", () => {
+  it("home asks people to join the challenge, and links to the Reply Test", () => {
     visit(LaunchApp, "/");
-    expect(screen.getByRole("link", { name: /Meet your intern/ }).getAttribute("href")).toBe("/reply-test");
+    expect(screen.getByRole("button", { name: "Join the challenge" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Try Challenge #1/ }).getAttribute("href")).toBe("/reply-test");
     expect(links().filter((href) => /^\/(?:course|survey)/.test(href!))).toEqual([]);
     expect(document.body.textContent).not.toMatch(/course|module|playbooks with AI|Claude|waitlist/i);
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
   });
 
-  it("home leads with training the intern, and keeps the survey figures lower down with their sources", () => {
+  it("home leads with joining, then explains the first challenge, and keeps the survey figures lower down with their sources", () => {
     visit(LaunchApp, "/");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Train your AI intern in 60 seconds");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Join my 90-day AI challenge");
     const text = document.querySelector("main")!.textContent!;
     expect(text).toMatch(/better first drafts/);
-    expect(text.indexOf("What you’ll do")).toBeLessThan(text.indexOf("25%"));
+    expect(text.indexOf("Your email")).toBeLessThan(text.indexOf("train your AI intern in 60 seconds"));
+    expect(text.indexOf("train your AI intern in 60 seconds")).toBeLessThan(text.indexOf("25%"));
     expect(text).toMatch(/People described their own habits, so these aren’t figures for all email/);
     const sources = links().filter((href) => /^https/.test(href!) && !/rachithasuresh/.test(href!));
     expect(sources).toEqual([
@@ -121,7 +123,8 @@ describe("launch mode", () => {
     expect(shell).toMatch(/Hands-on AI courses/);
     const html = renderLaunchHtml(shell);
     expect(html).not.toMatch(/courses|Claude|og-image\.png/i);
-    expect(statSync("public/og-reply-test.png").size).toBeGreaterThan(10_000);
+    expect(html).toContain("og-challenge.png");
+    for (const image of ["og-challenge.png", "og-reply-test.png"]) expect(statSync(`public/${image}`).size).toBeGreaterThan(10_000);
     expect(() => JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])).not.toThrow();
   });
 });

@@ -7,41 +7,70 @@ import { RealWorkFollowUp } from '@/features/challenge/ChallengeFeedback';
 import { CHALLENGES, START_DATE } from '@/features/challenge/config';
 import type { PublicCounts } from '@/features/challenge/contract';
 import { GOAL } from '@/features/challenge/contract';
+import { countStep, withSource } from '@/features/challenge/counts';
 import { JoinChallenge } from '@/features/challenge/JoinChallenge';
 import { challengeDay } from '@/features/challenge/start-date';
-import { focusRing, secondaryButton } from '@/features/reply-test/components/ui';
+import { focusRing, primaryButton } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
+import hero from './intern-hero.webp';
 
 const latest = CHALLENGES[CHALLENGES.length - 1];
 
-export function ChallengeSection() {
+/** The top of the homepage. Joining comes first; trying without joining stays one tap away. */
+export function ChallengeHero() {
   const { joined, done } = useBrowserState();
-  const [open, setOpen] = useState(false);
-  const [wasJoined] = useState(joined); // Keeps the last word on screen for someone who leaves.
-  const [justJoined, setJustJoined] = useState(false); // The thank-you has its own link.
-  const asked = open || joined || wasJoined;
+  const [view, setView] = useState<'form' | 'joined' | 'welcome' | 'left'>(joined ? 'joined' : 'form');
+  useEffect(() => {
+    // Vercel's script is added just after this page appears.
+    const timer = setTimeout(() => countStep('visit'));
+    return () => clearTimeout(timer);
+  }, []);
   const day = challengeDay(START_DATE);
-  const tryIt = (
-    <Link to={latest.path} className={cn(secondaryButton, 'min-h-12 px-5 text-base')}>
-      Try Challenge #{latest.number} <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
+  const start = (
+    <Link to={withSource(latest.path)} className={cn(primaryButton, 'w-full px-8 text-lg sm:w-auto')}>
+      Start Challenge #{latest.number} <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
     </Link>
   );
   return (
-    <section aria-labelledby="challenge" className="mt-16 border-y border-border py-10 [overflow-wrap:anywhere] sm:mt-24 sm:py-12">
-      <div className="grid gap-10 md:grid-cols-[1.15fr_1fr] md:gap-16">
+    <div className="grid items-center gap-10 md:grid-cols-[1.15fr_1fr] md:gap-16">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        {day && <p className="mb-2 font-semibold text-primary">{day}</p>}
+        <h1 className="text-balance text-[min(2.25rem,15vw)] font-bold leading-[1.1] tracking-tight sm:text-5xl">Join my <span className="whitespace-nowrap">90-day</span> AI challenge</h1>
+        <p className="mt-4 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
+          I’m Rachitha, and I’m helping 100 working professionals get better at AI. You get short challenges to do, not videos to watch. The first takes about a minute, and it’s all free.
+        </p>
+        <div className="mt-6">
+          <JoinChallenge source="homepage" next={start} onJoined={() => setView('welcome')} onLeft={() => setView('left')} />
+        </div>
+        {view === 'joined' && <div className="mt-4">{start}</div>}
+        {(view === 'form' || view === 'left') && (
+          <Link to={withSource(latest.path)} className={cn('mt-3 inline-flex min-h-11 items-center rounded text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground', focusRing)}>
+            Or try Challenge #{latest.number} without joining
+          </Link>
+        )}
+        {joined && CHALLENGES.filter((c) => done.includes(c.id)).map((c) => <div key={c.id} className="mt-8"><p className="text-sm text-muted-foreground">Challenge #{c.number}: {c.title}</p><RealWorkFollowUp challenge={c.id} question={c.question} /></div>)}
+      </div>
+
+      <figure className="flex min-w-0 flex-wrap items-center justify-center gap-3">
+        <img src={hero} width={489} height={560} alt="A small orange robot in a shirt and tie, proudly holding up a very long email." className="h-48 w-auto shrink-0 sm:h-72" />
+        <figcaption className="relative min-w-0 max-w-48 flex-1 basis-24 rounded-lg border border-foreground/20 bg-card px-4 py-3 leading-snug [overflow-wrap:anywhere]">
+          <span aria-hidden className="absolute -left-[7px] top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-b border-l border-foreground/20 bg-card" />
+          “I’m Pip, the AI intern. I hope this email finds you well!”
+        </figcaption>
+      </figure>
+    </div>
+  );
+}
+
+export function ChallengeProgress() {
+  return (
+    <section aria-labelledby="progress" className="mt-16 border-y border-border py-10 [overflow-wrap:anywhere] sm:mt-24 sm:py-12">
+      <div className="grid gap-8 md:grid-cols-[1.15fr_1fr] md:gap-16">
         <div className="min-w-0">
-          {day && <p className="mb-2 font-semibold text-primary">{day}</p>}
-          <h2 id="challenge" className="text-balance text-2xl font-bold">90 days. 100 professionals. 7 hours a week.</h2>
+          <h2 id="progress" className="text-balance text-2xl font-bold">90 days. 100 professionals. 7 hours a week.</h2>
           <p className="mt-4 max-w-prose text-pretty leading-relaxed text-muted-foreground">
-            I’m Rachitha. I’ve challenged myself to help 100 working professionals get better at AI in 90 days. I spend about seven hours a week building short challenges you do, not watch. Pip, my AI intern, stars in the first one.
+            The seven hours are mine: that’s about how long I spend each week building the challenges. I’m counting people who say one helped with their real work, and sharing the number as it is.
           </p>
-          <div className={cn('flex flex-wrap gap-3', !justJoined && 'mt-6')}>
-            {!justJoined && tryIt}
-            {!asked && <button type="button" onClick={() => setOpen(true)} className={cn(secondaryButton, 'min-h-12 px-5 text-base')}>Join the challenge</button>}
-          </div>
-          {!asked && <p className="mt-3 text-sm text-muted-foreground">Joining is optional. Every challenge is free and open without it.</p>}
-          {asked && <div className="mt-8"><JoinChallenge source="homepage" next={tryIt} onJoined={() => setJustJoined(true)} autoFocus={open && !joined} /></div>}
-          {joined && CHALLENGES.filter((c) => done.includes(c.id)).map((c) => <div key={c.id} className="mt-6"><p className="text-sm text-muted-foreground">Challenge #{c.number}: {c.title}</p><RealWorkFollowUp challenge={c.id} question={c.question} /></div>)}
         </div>
         <Progress />
       </div>

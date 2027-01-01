@@ -1,19 +1,19 @@
 # Launch mode
 
-A temporary version of the site that promotes only the Reply Test. One setting controls it, in `.env`:
+A temporary version of the site that asks people to join the 90-day challenge and try its first exercise, the Reply Test. One setting controls it, in `.env`:
 
 ```
 VITE_LAUNCH_MODE="reply-test"   # launch mode
 VITE_LAUNCH_MODE="full"         # the full site with its courses
 ```
 
-**To bring the courses back**, change the value to `full` and deploy. Nothing else needs undoing. The homepage section for the 90-day challenge shows only in launch mode, so it goes too: see `docs/challenge/README.md`. The setting is read when the site is built, so every change needs a new deployment. A variable with the same name in Vercel's settings overrides the file. A misspelt or blank value stops the build.
+**To bring the courses back**, change the value to `full` and deploy. Nothing else needs undoing. The homepage that asks people to join the 90-day challenge shows only in launch mode, so it goes too: see `docs/challenge/README.md`. The setting is read when the site is built, so every change needs a new deployment. A variable with the same name in Vercel's settings overrides the file. A misspelt or blank value stops the build.
 
 ## What each address shows
 
 | Address | Launch mode | Full |
 |---|---|---|
-| `/` | Reply Test homepage (`src/launch/LaunchHome.tsx`) | Original homepage |
+| `/` | Challenge homepage (`src/launch/LaunchHome.tsx`) | Original homepage |
 | `/course` and everything under it | Coming-soon page, at the same address | Original pages and redirects |
 | `/reply-test` | The Reply Test | The Reply Test |
 | `/survey` | Unchanged. Not linked, but old links work | Unchanged |

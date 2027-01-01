@@ -1,9 +1,9 @@
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { focusRing, primaryButton } from '@/features/reply-test/components/ui';
+import { withSource } from '@/features/challenge/counts';
+import { focusRing, secondaryButton } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
-import hero from './intern-hero.webp';
-import { ChallengeSection } from './ChallengeSection';
+import { ChallengeHero, ChallengeProgress } from './ChallengeSection';
 import { LaunchShell } from './LaunchShell';
 
 const STEPS = [
@@ -24,33 +24,12 @@ export function LaunchHome() {
   return (
     <LaunchShell>
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-16 pt-8 sm:px-8 sm:pt-16">
-        <div className="grid items-center gap-10 md:grid-cols-[1.15fr_1fr] md:gap-16">
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-              Train your AI intern in 60 seconds
-            </h1>
-            <p className="mt-4 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
-              Stop rewriting AI emails. Give your intern feedback once, and get better first drafts.
-            </p>
-            <Link to="/reply-test" className={cn(primaryButton, 'mt-6 w-full px-8 text-lg sm:w-auto')}>
-              Meet your intern <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
-            </Link>
-            <p className="mt-3 text-sm text-muted-foreground">Free. No sign-up, no typing.</p>
-          </div>
+        <ChallengeHero />
+        <ChallengeProgress />
 
-          <figure className="flex min-w-0 flex-wrap items-center justify-center gap-3">
-            <img src={hero} width={489} height={560} alt="A small orange robot in a shirt and tie, proudly holding up a very long email." className="h-48 w-auto shrink-0 sm:h-72" />
-            <figcaption className="relative min-w-0 max-w-48 flex-1 basis-24 rounded-lg border border-foreground/20 bg-card px-4 py-3 leading-snug [overflow-wrap:anywhere]">
-              <span aria-hidden className="absolute -left-[7px] top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-b border-l border-foreground/20 bg-card" />
-              “I hope this email finds you well!”
-            </figcaption>
-          </figure>
-        </div>
-
-        <ChallengeSection />
-
-        <section aria-labelledby="how" className="mt-16 sm:mt-24">
-          <h2 id="how" className="text-2xl font-bold">What you’ll do</h2>
+        <section aria-labelledby="how" className="mt-16 [overflow-wrap:anywhere] sm:mt-24">
+          <h2 id="how" className="text-balance text-2xl font-bold">Challenge #1: train your AI intern in 60 seconds</h2>
+          <p className="mt-3 max-w-prose text-pretty leading-relaxed text-muted-foreground">Stop rewriting AI emails. Give your intern feedback once, and get better first drafts.</p>
           <ol className="mt-6 divide-y divide-border border-y border-border">
             {STEPS.map(([title, detail], i) => (
               <li key={title} className="grid grid-cols-[2rem_1fr] gap-x-3 py-5 md:grid-cols-[2rem_1fr_1.2fr]">
@@ -60,6 +39,9 @@ export function LaunchHome() {
               </li>
             ))}
           </ol>
+          <Link to={withSource('/reply-test')} className={cn(secondaryButton, 'mt-6 min-h-12 px-5 text-base')}>
+            Try Challenge #1 <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
+          </Link>
         </section>
 
         <section aria-labelledby="why" className="mt-16 sm:mt-24">

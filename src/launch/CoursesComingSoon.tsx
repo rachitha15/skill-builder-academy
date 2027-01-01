@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { withSource } from '@/features/challenge/counts';
 import { primaryButton } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
 import { LaunchShell } from './LaunchShell';
@@ -23,7 +24,7 @@ export function CoursesComingSoon() {
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-16 sm:px-8">
         <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Courses are coming soon</h1>
         <p className="mt-5 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
-          They’re closed for now. While you’re here, train your AI intern: give it feedback on one email, and watch it use that on the next.
+          They’re closed for now. While you’re here, join my 90-day AI challenge: short challenges for working professionals, and the first takes about a minute.
         </p>
         {hasSavedCourse() && (
           <p className="mt-5 max-w-prose border-l-2 border-primary pl-4 leading-relaxed">
@@ -31,10 +32,10 @@ export function CoursesComingSoon() {
           </p>
         )}
         <div className="mt-8">
-          <Link to="/reply-test" className={cn(primaryButton, 'w-full px-8 text-lg sm:w-auto')}>
-            Meet your intern <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
+          <Link to={withSource('/')} className={cn(primaryButton, 'w-full px-8 text-lg sm:w-auto')}>
+            Join the challenge <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
           </Link>
-          <p className="mt-3 text-sm text-muted-foreground">Free. No sign-up, no typing.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Free. It takes an email address and no password.</p>
         </div>
       </main>
     </LaunchShell>

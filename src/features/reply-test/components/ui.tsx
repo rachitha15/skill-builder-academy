@@ -33,8 +33,10 @@ export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTM
   );
 }
 
-export function CopyButton({ text, target, label, onCopied, className }: {
+export function CopyButton({ text, target, label, onCopied, className, quiet = false }: {
   text: string; target: RefObject<HTMLElement>; label: string; onCopied?: () => void; className?: string;
+  /** Once it's done its job, step back and let another button lead. */
+  quiet?: boolean;
 }) {
   const [result, setResult] = useState<'copied' | 'selected' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -54,9 +56,9 @@ export function CopyButton({ text, target, label, onCopied, className }: {
   const Icon = result === 'copied' ? Check : Copy;
   return (
     <div className={className}>
-      <button type="button" onClick={copy} className={cn(primaryButton, 'w-full')}>
+      <button type="button" onClick={copy} aria-label={quiet && result !== 'copied' ? label : undefined} className={cn(quiet ? cn(secondaryButton, 'min-h-12 text-base') : primaryButton, 'w-full')}>
         <Icon aria-hidden className="h-5 w-5 shrink-0" />
-        {result === 'copied' ? 'Copied' : label}
+        {result === 'copied' ? 'Copied' : quiet ? 'Copy' : label}
       </button>
       <p ref={status} role="status" className={cn('text-sm text-muted-foreground', result === 'selected' ? 'mt-2' : 'sr-only')}>
         {result === 'copied' && 'Copied to your clipboard.'}

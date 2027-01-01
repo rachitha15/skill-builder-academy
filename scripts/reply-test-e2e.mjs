@@ -432,10 +432,10 @@ section('copying', async () => {
 section('scrolling on other pages', async () => {
   const { context, page } = await open();
   const y = () => page.evaluate(() => Math.round(scrollY));
-  const launch = 'Train your AI intern in 60 seconds';
+  const launch = 'Join my 90-day AI challenge';
   await page.goto(BASE);
   if (!(await page.getByRole('heading', { name: launch }).count())) { await context.close(); return; }
-  const start = page.getByRole('link', { name: 'Meet your intern' });
+  const start = page.getByRole('link', { name: 'Or try Challenge #1 without joining' });
   await page.evaluate(() => window.scrollTo(0, 300));
   const scrolled = await y();
   await start.evaluate((el) => el.click());

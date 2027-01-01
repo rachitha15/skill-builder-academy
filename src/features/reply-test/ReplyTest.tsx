@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBrowserState } from '@/features/challenge/api';
+import { withSource } from '@/features/challenge/counts';
 import type { Analytics } from './analytics';
 import { Feedback } from './components/Feedback';
 import { InstructionCard } from './components/InstructionCard';
@@ -27,9 +29,25 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
   const [sessionId] = useState(newId);
   const card = buildCard(cardPreferences(state), asIs);
   usePreloadedPoses();
+  // With the card copied, joining is the next thing to do.
+  const { joined } = useBrowserState();
+  const [copied, setCopied] = useState<number | null>(null);
+  const inviting = copied === state.startedAt && !joined;
+
+  // The form has its own button, so this one is only for when it's out of sight. Someone who has just left has no form.
+  const [form, setForm] = useState<'none' | 'away' | 'here'>('none');
+  const view = `${state.startedAt}:${position}`;
+  useEffect(() => {
+    setForm('none');
+    const email = inviting ? document.querySelector('#join-challenge input[name=email]') : null;
+    if (!email) return;
+    if (!('IntersectionObserver' in window)) return setForm('away');
+    const observer = new IntersectionObserver(([entry]) => setForm(entry.isIntersecting ? 'here' : 'away'));
+    observer.observe(email);
+    return () => observer.disconnect();
+  }, [inviting, view]);
 
   // New screen: start at the top and tell screen readers where they are.
-  const view = `${state.startedAt}:${position}`;
   // Another page may have left the window scrolled.
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const previous = useRef(view);
@@ -41,16 +59,17 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
   }, [view]);
 
   // The next screen's button lands under the finger, so the second tap of a double tap could
-  // skip it. Ignore the pointer briefly after each change.
+  // skip it. Ignore the pointer briefly after each change, and when the button to join appears.
   const [settling, setSettling] = useState(false);
-  const settledAt = useRef(view);
+  const buttons = `${view}:${inviting}`;
+  const settledAt = useRef(buttons);
   useLayoutEffect(() => {
-    if (settledAt.current === view) return;
-    settledAt.current = view;
+    if (settledAt.current === buttons) return;
+    settledAt.current = buttons;
     setSettling(true);
     const timer = setTimeout(() => setSettling(false), 450);
     return () => clearTimeout(timer);
-  }, [view]);
+  }, [buttons]);
 
   const bar = useRef<HTMLDivElement>(null);
   useStickyBarClearance(bar);
@@ -59,7 +78,7 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <nav aria-label="Site" className="border-b border-border/50">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4 px-4 py-1 sm:px-6">
-          <Link to="/" aria-label="Untutorial home" className={cn('inline-flex min-h-11 items-center rounded font-display text-lg font-bold text-foreground', focusRing)}>
+          <Link to={withSource('/')} aria-label="Untutorial home" className={cn('inline-flex min-h-11 items-center rounded font-display text-lg font-bold text-foreground', focusRing)}>
             un<span className="text-primary">tutorial</span>
           </Link>
           {position > 0 && (
@@ -95,11 +114,23 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
             ? <Next onClick={test.next}>Give it a new email</Next>
             : <button type="button" disabled className={wide}>Pick one to continue</button>)}
           {screen === 'payoff' && <Next onClick={test.next}>Get my instructions</Next>}
-          {screen === 'card' && <CopyButton className="min-w-0 flex-1 basis-40" text={card} target={cardText} label="Copy my instructions" onCopied={() => analytics.track('instructions_copied')} />}
+          {screen === 'card' && (
+            <CopyButton
+              className={form === 'away' ? 'min-w-24' : 'min-w-0 flex-1 basis-40'} text={card} target={cardText} label="Copy my instructions" quiet={form !== 'none'}
+              onCopied={() => { setCopied(state.startedAt); analytics.track('instructions_copied'); }}
+            />
+          )}
+          {screen === 'card' && form === 'away' && <button type="button" onClick={showJoin} className={wide}>Join challenge</button>}
         </div>
       </div>
     </div>
   );
+}
+
+function showJoin() {
+  const section = document.getElementById('join-challenge');
+  section?.scrollIntoView({ block: 'start' });
+  section?.querySelector<HTMLElement>('input[name=email]')?.focus({ preventScroll: true });
 }
 
 const wide = cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words');
