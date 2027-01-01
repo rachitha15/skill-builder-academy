@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { withSource } from '@/features/challenge/counts';
 import { focusRing } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
 
@@ -8,7 +9,7 @@ export function LaunchShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <nav aria-label="Site" className="border-b border-border/50">
         <div className="mx-auto max-w-5xl px-5 py-2 sm:px-8">
-          <Link to="/" aria-label="Untutorial home" className={cn('inline-flex min-h-11 items-center rounded font-display text-lg font-bold text-foreground', focusRing)}>
+          <Link to={withSource('/')} aria-label="Untutorial home" className={cn('inline-flex min-h-11 items-center rounded font-display text-lg font-bold text-foreground', focusRing)}>
             un<span className="text-primary">tutorial</span>
           </Link>
         </div>

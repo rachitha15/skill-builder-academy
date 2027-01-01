@@ -67,10 +67,14 @@ export function send(action: Action, timeoutMs = 12_000): Promise<Result> {
   return result;
 }
 
+let joinFailed = false;
+export const lastJoinFailed = () => joinFailed;
+
 export async function join(details: { email: string; updates: boolean; source: Source; fax: string }): Promise<Result> {
   pending.write(visit);
   const result = await send({ action: 'join', ...details, completed: [...finished] });
   if (result === 'ok') pending.write(null);
+  joinFailed = result === 'failed';
   return result;
 }
 

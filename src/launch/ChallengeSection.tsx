@@ -37,7 +37,7 @@ export function ChallengeHero() {
         {day && <p className="mb-2 font-semibold text-primary">{day}</p>}
         <h1 className="text-balance text-[min(2.25rem,15vw)] font-bold leading-[1.1] tracking-tight sm:text-5xl">Join my <span className="whitespace-nowrap">90-day</span> AI challenge</h1>
         <p className="mt-4 max-w-prose text-pretty text-lg leading-relaxed text-muted-foreground">
-          I’m Rachitha, and I’m helping 100 working professionals get better at AI. You get short challenges to do, not videos to watch. The first takes about a minute.
+          I’m Rachitha, and I’m helping 100 working professionals get better at AI. You get short challenges to do, not videos to watch. The first takes about a minute, and it’s all free.
         </p>
         <div className="mt-6">
           <JoinChallenge source="homepage" next={start} onJoined={() => setView('welcome')} onLeft={() => setView('left')} />

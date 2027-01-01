@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { withSource } from '@/features/challenge/counts';
 import { primaryButton } from '@/features/reply-test/components/ui';
 import { cn } from '@/lib/utils';
 import { LaunchShell } from './LaunchShell';
@@ -31,7 +32,7 @@ export function CoursesComingSoon() {
           </p>
         )}
         <div className="mt-8">
-          <Link to="/" className={cn(primaryButton, 'w-full px-8 text-lg sm:w-auto')}>
+          <Link to={withSource('/')} className={cn(primaryButton, 'w-full px-8 text-lg sm:w-auto')}>
             Join the challenge <ArrowRight aria-hidden className="h-5 w-5 shrink-0" />
           </Link>
           <p className="mt-3 text-sm text-muted-foreground">Free. It takes an email address and no password.</p>

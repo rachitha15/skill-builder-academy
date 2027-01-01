@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { focusRing, primaryButton, secondaryButton } from '@/features/reply-test/components/ui';
 import type { Result } from './api';
-import { join, send, useBrowserState } from './api';
+import { join, lastJoinFailed, send, useBrowserState } from './api';
 import { countStep } from './counts';
 import type { Source } from './contract';
 
@@ -67,7 +67,7 @@ function JoinForm({ source, autoFocus, onJoined }: { source: Source; autoFocus: 
   const email = useRef<HTMLInputElement>(null);
   const [updates, setUpdates] = useState(false);
   const [sending, setSending] = useState(false);
-  const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
+  const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(() => (lastJoinFailed() ? 'failed' : null)); // It may have failed on an earlier screen, after they moved on.
   useEffect(() => { if (autoFocus) email.current?.focus(); }, [autoFocus]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -126,6 +126,7 @@ function Welcome({ next, place }: { next: ReactNode; place: Place }) {
       <h3 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">You’re in. Thank you!</h3>
       <p className="mt-2 leading-relaxed">Pip, my AI intern, drafted a four-paragraph welcome. I’ve cut it to this: I’m really glad you’re here.</p>
       <p className="mt-1 text-muted-foreground">Rachitha, and Pip</p>
+      <p className="mt-3 leading-relaxed">New challenges will appear at untutorial.in.</p>
       <div className="mt-4">{next}</div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Joined before with this email? You’re still counted once, and your earlier choices haven’t changed.</p>
     </div>

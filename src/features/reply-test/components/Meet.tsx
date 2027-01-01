@@ -13,8 +13,8 @@ export function Meet({ counted }: { /** Usage events are on. */ counted: boolean
     <>
       {!wasJoined && (
         <div className="mb-5">
-          <Disclosure summary={<span>This is Challenge #1 of my 90-day AI challenge. <span className="text-primary">Join first</span></span>}>
-            <p className="mb-4 max-w-prose text-pretty leading-relaxed text-muted-foreground">I’m Rachitha, and I’m helping 100 working professionals get better at AI. Joining is optional: you can also do it at the end.</p>
+          <Disclosure summary={<span>This is Challenge #1 of my 90-day AI challenge.{!joined && <span className="text-primary"> Join first</span>}</span>}>
+            {!joined && <p className="mb-4 max-w-prose text-pretty leading-relaxed text-muted-foreground">I’m Rachitha, and I’m helping 100 working professionals get better at AI. Joining is optional: you can also do it at the end.</p>}
             <JoinChallenge source="reply-test" next={<p className="leading-relaxed">Your intern is waiting below.</p>} />
           </Disclosure>
         </div>
