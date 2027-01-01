@@ -125,10 +125,10 @@ Both drafts are checked in the server and again in the browser: every fact prese
 
 ## Privacy
 
-- Apart from usage events, the exercise makes no request of its own. The site's existing Vercel page-view script and Google Fonts load here as on every other page.
+- Apart from usage events, the exercise makes no request of its own for people who haven't joined the 90-day challenge. For those who have, it records that they finished. The site's existing Vercel page-view script and Google Fonts load here as on every other page.
 - Nobody types or pastes anything. Untutorial never connects to anyone's email. The card's guides point people to their own AI account.
 - Usage events are on (`VITE_REPLY_TEST_ANALYTICS` in `.env`), and the first screen says so. They hold fixed labels only: no ID, no text. See below.
-- "Was this useful?" appears only when events are on. Otherwise the answer would go nowhere.
+- After the card, people can say if it was useful and join the 90-day challenge. Both are optional, and nothing is sent until they press a button. See `docs/challenge/README.md`.
 - Server logs hold operation, outcome, versions, token counts and a coarse duration. Counters hold a daily-changing keyed hash of the address. Counters more than 2 days old are deleted the next time a call is reserved.
 - The function skips Supabase's JWT check, like the others here, because there is no login.
 
@@ -144,6 +144,6 @@ They go to the Vercel Analytics the site already uses, as page views. Vercel's c
 | `/reply-test/second-email/…` | Reached the second email, and how long it took from the start |
 | `/reply-test/vote/…` | Voted `with` or `without` feedback |
 | `/reply-test/copied` | Copied the card |
-| `/reply-test/useful/…` | Answered `yes`, `a_little` or `no` |
+| `/reply-test/useful/…` | Answered `yes`, `somewhat` or `no` (before the 90-day challenge, `a_little`) |
 
 Compare **visitors**, not views: someone who taps a choice twice adds two views. These steps also add to the site's total page views. One full run is about 10 views. Vercel's free plan includes 50,000 a month, then pauses counting without charging.

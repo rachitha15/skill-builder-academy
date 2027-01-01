@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import { replyTestPage } from "./src/features/reply-test/static-page";
+import { parseStartDate } from "./src/features/challenge/start-date";
 import { launchSite } from "./src/launch/launch-site";
 import { parseLaunchMode } from "./src/launch/launch-mode";
 import react from "@vitejs/plugin-react-swc";
@@ -9,7 +10,9 @@ import { componentTagger } from "lovable-tagger";
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // One switch for the whole site: see docs/reply-test/LAUNCH-MODE.md
-  const launching = parseLaunchMode(loadEnv(mode, __dirname, "VITE_").VITE_LAUNCH_MODE) === "reply-test";
+  const env = loadEnv(mode, __dirname, "VITE_");
+  const launching = parseLaunchMode(env.VITE_LAUNCH_MODE) === "reply-test";
+  parseStartDate(env.VITE_CHALLENGE_START_DATE); // Stops the build if the date is mistyped.
   return {
     server: {
       host: "::",

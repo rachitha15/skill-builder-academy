@@ -52,7 +52,7 @@ async function layout(page, label) {
   const issue = await page.evaluate(() => {
     const doc = document.documentElement;
     if (doc.scrollWidth > doc.clientWidth) return `horizontal overflow ${doc.scrollWidth} > ${doc.clientWidth}`;
-    const small = [...document.querySelectorAll('button, summary, a, label:has(input[type=radio]), select, input[type=text], textarea')].filter((el) => {
+    const small = [...document.querySelectorAll('button, summary, a, label:has(input[type=radio]), select, input:not([type=radio]):not([type=checkbox]):not([tabindex="-1"]), textarea')].filter((el) => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5);
     });

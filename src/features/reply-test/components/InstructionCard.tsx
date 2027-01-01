@@ -1,8 +1,12 @@
 import type { ReactNode, RefObject } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Analytics, Rating } from '../analytics';
+import { finish, useBrowserState } from '@/features/challenge/api';
+import { ChallengeFeedback, RealWorkFollowUp } from '@/features/challenge/ChallengeFeedback';
+import { CHALLENGES } from '@/features/challenge/config';
+import { JoinChallenge } from '@/features/challenge/JoinChallenge';
+import type { Analytics } from '../analytics';
 import { InternSays } from './Intern';
 import { Disclosure, Panel, ScreenHeading, focusRing, secondaryButton } from './ui';
 
@@ -13,6 +17,12 @@ const Guide = ({ href, children }: { href: string; children: ReactNode }) => (
 );
 
 export function InstructionCard({ card, target, analytics }: { card: string; target: RefObject<HTMLDivElement>; analytics: Analytics }) {
+  const { joined, done } = useBrowserState();
+  // As it was on arrival, so joining or finishing now doesn't change the page under the reader.
+  const [wasJoined] = useState(joined);
+  const [returning] = useState(joined && done.includes(challenge.id));
+  const [timesLeft, setTimesLeft] = useState(0); // Leaving clears the answers, so the question starts again, unless they are typing in it.
+  useEffect(() => finish(challenge.id), []);
   return (
     <>
       <ScreenHeading>Take your intern with you</ScreenHeading>
@@ -46,27 +56,25 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
         </Disclosure>
       </div>
       <p className="mt-4 leading-relaxed text-muted-foreground">AI can still get things wrong, even with good instructions. Read every draft before you send it.</p>
-      {/* With events off, an answer would go nowhere, so don't ask. */}
-      {analytics.enabled && <Usefulness onRate={(rating) => analytics.track('usefulness_rated', { rating })} />}
+      <div className="mt-6 space-y-8 border-t border-border pt-6">
+        {returning && joined && <RealWorkFollowUp challenge={challenge.id} question={challenge.question} />}
+        <ChallengeFeedback key={timesLeft} challenge={challenge.id} onRate={(rating) => analytics.track('usefulness_rated', { rating })} />
+        <section aria-label="90-day challenge">
+          {!wasJoined && !joined && (
+            <>
+              <h2 className="text-xl font-bold">Join my 90-day challenge</h2>
+              <p className="mb-5 mt-2 max-w-prose text-pretty leading-relaxed text-muted-foreground">I’m Rachitha. I’m trying to help 100 working professionals get better at AI in 90 days, with short challenges like this one. Joining is optional, and your card is yours either way.</p>
+            </>
+          )}
+          <JoinChallenge source="reply-test" onLeft={() => { if (document.activeElement?.tagName !== 'TEXTAREA') setTimesLeft((n) => n + 1); }} next={<button type="button" onClick={backToCard} className={secondaryButton}>Back to my instructions</button>} />
+        </section>
+      </div>
     </>
   );
 }
 
-const ANSWERS: [Rating, string][] = [['yes', 'Yes'], ['a_little', 'A little'], ['no', 'No']];
-
-function Usefulness({ onRate }: { onRate: (r: Rating) => void }) {
-  const [rated, setRated] = useState(false);
-  return (
-    <section aria-label="Was this useful?" className="mt-6 border-t border-border pt-5">
-      {!rated && (
-        <>
-          <p className="font-semibold">Was this useful?</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {ANSWERS.map(([rating, label]) => <button key={rating} type="button" className={secondaryButton} onClick={() => { setRated(true); onRate(rating); }}>{label}</button>)}
-          </div>
-        </>
-      )}
-      <p role="status">{rated && 'Thanks for telling us.'}</p>
-    </section>
-  );
-}
+const challenge = CHALLENGES.find((c) => c.id === 'reply-test')!;
+const backToCard = () => {
+  window.scrollTo(0, 0);
+  document.querySelector<HTMLElement>('[data-screen-heading]')?.focus({ preventScroll: true });
+};

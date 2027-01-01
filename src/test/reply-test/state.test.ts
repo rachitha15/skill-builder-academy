@@ -128,7 +128,7 @@ describe("sending steps to Vercel", () => {
     expect(() => vercelTransport("start", {})).not.toThrow();
   });
   it("makes plain addresses, for every event", () => {
-    const paths = EVENTS.map((e) => stepPath(e, sanitize({ feedback: "short", vote: "without", rating: "a_little", source: "direct", durationBucket: durationBucket(5) })));
+    const paths = EVENTS.map((e) => stepPath(e, sanitize({ feedback: "short", vote: "without", rating: "somewhat", source: "direct", durationBucket: durationBucket(5) })));
     expect(new Set(paths).size).toBe(EVENTS.length);
     for (const path of paths) expect(path).toMatch(/^\/reply-test\/[a-z-]+(?:\/[a-z0-9_-]+)?$/);
   });

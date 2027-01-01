@@ -163,6 +163,21 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 
 ---
 
+## The 90-day challenge
+
+Optional signup, feedback, public progress and a private owner page. Everything stays free and open without joining. Full notes: `docs/challenge/README.md`.
+
+- Homepage section: `src/launch/ChallengeSection.tsx` (launch mode only). End of the Reply Test: `InstructionCard.tsx`. Shared parts: `src/features/challenge/`
+- Server: Vercel functions in `api/` (`challenge`, `owner`, `unsubscribe`), with their code in `server/challenge/`. Relative imports there need `.js` endings, or they fail on Vercel. No Supabase edge function is involved
+- Data: `challenge_*` tables and functions in `supabase/migrations/20261227_create_challenge.sql`. RLS with no policies: only the server's secret key can use them. Never query them from the browser
+- Server settings (`CHALLENGE_*`) live in Vercel, never in `.env` or a `VITE_` variable. Without them the page says its numbers are unavailable and everything else works
+- "Helped" counts people who joined and said a challenge helped with real work, once each. Signups and "useful" ratings never count towards the 100
+- Never tell a visitor that an email has already joined, and never give a browser access to a signup because someone typed its email
+- `VITE_CHALLENGE_START_DATE` in `.env` is day 1 in India: 1 January 2027, so day 90 is 31 March
+- Dashboard: `/api/owner`. Tests: `npm test`, plus `scripts/challenge-e2e.mjs`
+
+---
+
 ## The Reply Test
 
 "Train your AI intern in 60 seconds": a short standalone exercise at `/reply-test`. See a padded AI draft, tap up to two things to change, watch the same feedback shape a different email, copy an instruction card. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
