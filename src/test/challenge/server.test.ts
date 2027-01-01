@@ -280,6 +280,8 @@ describe("owner dashboard", () => {
     const short = readEnv({ CHALLENGE_SUPABASE_URL: "https://x.example", CHALLENGE_SUPABASE_SECRET_KEY: "k", CHALLENGE_OWNER_PASSWORD: "short" });
     expect(short.ownerPassword).toBeNull();
     expect((await get("", "", short)).status).toBe(503);
+    expect(await (await get("", "", short)).text()).toMatch(/CHALLENGE_OWNER_PASSWORD<\/strong> has 16 characters or more/);
+    expect(await (await get("", "", readEnv({ CHALLENGE_OWNER_PASSWORD: PASSWORD }))).text()).toMatch(/CHALLENGE_SUPABASE_URL/);
     expect((await signIn("short", short)).status).toBe(503);
   });
   it("shows people's text as text, in Indian time", async () => {

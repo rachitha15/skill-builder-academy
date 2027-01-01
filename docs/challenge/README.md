@@ -55,7 +55,7 @@ The homepage section, with the progress numbers, day counter and signup, shows o
 
 ## Your dashboard
 
-Open `https://www.untutorial.in/api/owner` and enter the password. You stay signed in for 12 hours. Ten tries an hour are allowed from one connection. To sign out everywhere, change the password in Vercel and redeploy.
+Open `https://www.untutorial.in/api/owner` and enter the password. You stay signed in for 12 hours. Ten tries an hour are allowed from one connection. To sign out everywhere, change the password in Vercel and redeploy. If it says "This page isn't set up yet", the page names the setting to check.
 
 It shows signups and their dates, who agreed to emails, who finished, ratings, real-work answers and comments. Ratings from people who joined and anonymous ratings are separate.
 
