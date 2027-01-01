@@ -10,7 +10,7 @@ export const EVENTS = [
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 
-const SOURCES = ['instagram', 'linkedin', 'direct', 'other'] as const;
+const SOURCES = ['instagram', 'linkedin', 'youtube', 'direct', 'other'] as const;
 const DURATIONS = ['under-30s', '30-60s', '60-90s', '90-180s', 'over-180s'] as const;
 export const RATINGS = ['yes', 'somewhat', 'no'] as const;
 export type Source = (typeof SOURCES)[number];
@@ -50,12 +50,12 @@ export function durationBucket(ms: number): (typeof DURATIONS)[number] {
   return s < 30 ? 'under-30s' : s < 60 ? '30-60s' : s < 90 ? '60-90s' : s <= 180 ? '90-180s' : 'over-180s';
 }
 
-/** Reduces a campaign link to one of four labels. The raw query string is not kept. */
+/** Reduces a campaign link to one of a few labels. The raw query string is not kept. */
 export function sourceFrom(search: string): Source {
   const params = new URLSearchParams(search);
   const raw = (params.get('source') ?? params.get('utm_source') ?? '').toLowerCase();
   if (!raw) return 'direct';
-  return raw === 'instagram' || raw === 'linkedin' || raw === 'direct' ? raw : 'other';
+  return SOURCES.find((source) => source === raw) ?? 'other';
 }
 
 export function createAnalytics(options: { enabled: boolean; transport: Transport }) {

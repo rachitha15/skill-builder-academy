@@ -138,7 +138,7 @@ They go to the Vercel Analytics the site already uses, as page views. Vercel's c
 
 | Page | Meaning |
 |---|---|
-| `/reply-test/start/…` | Opened the exercise, and where from: `instagram`, `linkedin`, `direct` or `other`. Share links ending `?source=linkedin` to use this. |
+| `/reply-test/start/…` | Opened the exercise, and where from: `instagram`, `linkedin`, `youtube`, `direct` or `other`. Share `https://www.untutorial.in/reply-test?source=linkedin`, and the same for the others, to use this. |
 | `/reply-test/feedback/…` | Tapped a choice: `status`, `short`, `plain`, `formal` or `as_is` |
 | `/reply-test/rewrite-seen` | Saw the first rewrite |
 | `/reply-test/second-email/…` | Reached the second email, and how long it took from the start |
