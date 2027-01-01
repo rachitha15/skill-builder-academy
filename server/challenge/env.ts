@@ -35,6 +35,10 @@ export interface Env {
   rpc: Rpc | null;
   /** Null until a password of 16 characters or more is set. Nobody can sign in without one. */
   ownerPassword: string | null;
+  /** Something was entered, but it's too short to use. Only for telling the owner what to fix. */
+  ownerPasswordTooShort: boolean;
+  /** Production or Preview, from Vercel. Each has its own settings. */
+  environment: string;
   email: { apiKey: string; from: string } | null;
   /** Turns a value into one that can't be reversed or produced without the server's key. */
   sign: (purpose: string, value: string) => string;
@@ -50,6 +54,8 @@ export function readEnv(env: Record<string, string | undefined> = process.env): 
   return {
     rpc: url && key ? createRpc(url, key) : null,
     ownerPassword: password && password.length >= 16 ? password : null,
+    ownerPasswordTooShort: !!password && password.length < 16,
+    environment: get('VERCEL_ENV') === 'production' ? 'Production' : 'Preview',
     email: apiKey && from ? { apiKey, from } : null,
     sign: (purpose, value) => createHmac('sha256', key ?? '').update(`${purpose}\n${value}`).digest('hex'),
   };

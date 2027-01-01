@@ -22,9 +22,11 @@ function signedIn(env: Ready, request: Request, now: number): boolean {
   return /^\d{13}$/.test(expires) && Number(expires) > now && same(signature, seal(env, expires));
 }
 
-const notSetUp = (env: Env) => htmlPage('Not set up', `<h1>This page isn’t set up yet</h1><p>${env.rpc
-  ? 'In Vercel, check that <strong>CHALLENGE_OWNER_PASSWORD</strong> has 16 characters or more and is ticked for this environment (Production or Preview).'
-  : 'In Vercel, check that <strong>CHALLENGE_SUPABASE_URL</strong> and <strong>CHALLENGE_SUPABASE_SECRET_KEY</strong> are ticked for this environment (Production or Preview).'} Then redeploy: settings reach only new deployments.</p>`, { status: 503 });
+const notSetUp = (env: Env) => {
+  const name = !env.rpc ? 'CHALLENGE_SUPABASE_URL or CHALLENGE_SUPABASE_SECRET_KEY' : 'CHALLENGE_OWNER_PASSWORD';
+  const problem = env.rpc && env.ownerPasswordTooShort ? 'is shorter than 16 characters' : 'is missing';
+  return htmlPage('Not set up', `<h1>This page isn’t set up yet</h1><p>This is a <strong>${env.environment}</strong> deployment, and its <strong>${name}</strong> ${problem}.</p><p>In Vercel’s Environment Variables, fix the one ticked for ${env.environment} and save it. Then redeploy: settings reach only new deployments.</p>`, { status: 503 });
+};
 const unavailable = () => htmlPage('Unavailable', '<h1>The database isn’t answering</h1><p>Nothing is lost. Try again in a minute. If it keeps happening, check that the Supabase project isn’t paused.</p>', { status: 503 });
 const login = (message = '', status = 401) => htmlPage('Owner sign-in', `<h1>Owner sign-in</h1>${message && `<p role="alert">${message}</p>`}<form method="post" action="${PATH}"><input type="hidden" name="action" value="login"><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus><p><button>Sign in</button></p></form>`, { status });
 
