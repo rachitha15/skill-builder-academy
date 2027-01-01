@@ -13,7 +13,7 @@ Untutorial is a hands-on learning platform at **untutorial.in**. Learners build 
 ---
 
 ## Launch mode (temporary)
-`VITE_LAUNCH_MODE` in `.env` is currently `reply-test`: the homepage promotes only the Reply Test and every `/course` address shows a coming-soon page. Set it to `full` to restore the routes below. `vite.config.ts` picks the app at build time: `src/App.tsx` (full) or `src/launch/LaunchApp.tsx` (launch). Nothing in `src/launch/` may import a course page, course context or the Supabase client. Details: `docs/reply-test/LAUNCH-MODE.md`. Browser checks: `node scripts/launch-mode-e2e.mjs`.
+`VITE_LAUNCH_MODE` in `.env` is currently `reply-test`: the homepage asks people to join the 90-day challenge, links to the Reply Test, and every `/course` address shows a coming-soon page. Set it to `full` to restore the routes below. `vite.config.ts` picks the app at build time: `src/App.tsx` (full) or `src/launch/LaunchApp.tsx` (launch). Nothing in `src/launch/` may import a course page, course context or the Supabase client. Details: `docs/reply-test/LAUNCH-MODE.md`. Browser checks: `node scripts/launch-mode-e2e.mjs`.
 
 ---
 
@@ -167,7 +167,8 @@ All 3 Lenny routes are wrapped with `<LennyCourseProvider>` in `App.tsx`.
 
 Optional signup, feedback, public progress and a private owner page. Everything stays free and open without joining. Full notes: `docs/challenge/README.md`.
 
-- Homepage section: `src/launch/ChallengeSection.tsx` (launch mode only). End of the Reply Test: `InstructionCard.tsx`. Shared parts: `src/features/challenge/`
+- **Joining is the main call to action** (the owner's choice): the top of the launch homepage (`src/launch/ChallengeSection.tsx`), a closed panel on the Reply Test's first screen (`Meet.tsx`), and after the card is copied (`ReplyTest.tsx`, `InstructionCard.tsx`). Trying without joining must stay possible and easy to find. Shared parts: `src/features/challenge/`
+- Visits and joins are counted by source (`counts.ts`), as page views such as `/challenge/joined/instagram`. Never an email
 - Server: Vercel functions in `api/` (`challenge`, `owner`, `unsubscribe`), with their code in `server/challenge/`. Relative imports there need `.js` endings, or they fail on Vercel. No Supabase edge function is involved
 - Data: `challenge_*` tables and functions in `supabase/migrations/20261227_create_challenge.sql`. RLS with no policies: only the server's secret key can use them. Never query them from the browser
 - Server settings (`CHALLENGE_*`) live in Vercel, never in `.env` or a `VITE_` variable. Without them the page says its numbers are unavailable and everything else works
@@ -180,7 +181,7 @@ Optional signup, feedback, public progress and a private owner page. Everything 
 
 ## The Reply Test
 
-"Train your AI intern in 60 seconds": a short standalone exercise at `/reply-test`. See a padded AI draft, tap up to two things to change, watch the same feedback shape a different email, copy an instruction card. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
+"Train your AI intern in 60 seconds": a short standalone exercise at `/reply-test`. See a padded AI draft, tap up to two things to change, watch the same feedback shape a different email, copy an instruction card. Challenge #1 of the 90-day challenge. Linked from the homepage only in launch mode. Full notes: `docs/reply-test/README.md`.
 
 - Page: `src/pages/ReplyTest.tsx` (lazy route in `App.tsx`); everything else in `src/features/reply-test/`
 - Emails, card, word highlighting, live-draft checks and prompts: `supabase/functions/_shared/reply-test/`. The browser and the edge function both import this folder, so keep it free of React, Deno and Node APIs and keep the `.ts` import extensions

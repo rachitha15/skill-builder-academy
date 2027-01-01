@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("the exercise", () => {
-  it("opens on the intern, the facts and the draft, with nothing to type", () => {
+  it("opens on the intern, the facts and the draft, with nothing to type unless you open the invitation to join", () => {
     mount();
     expect(heading()).toBe("Meet your AI intern");
     expect(text()).toContain("Train your AI intern in 60 seconds");
@@ -54,7 +54,7 @@ describe("the exercise", () => {
     expect(draft()).toBe(REPORT.drafts.none);
     expect(text()).toMatch(/written in advance\. No live AI/);
     expect(screen.getByRole("img").getAttribute("alt")).toMatch(/orange robot.*proudly/);
-    expect(document.querySelector("input, textarea, select")).toBeNull();
+    expect(document.querySelectorAll("input, textarea, select").length).toBe(document.querySelectorAll("details:not([open]) input").length);
   });
 
   it.each(COMBINATIONS.filter((c) => c !== "none"))("%s: rewrites the first email, applies the same feedback to the second, and saves it", (c) => {
@@ -310,7 +310,7 @@ describe("events", () => {
     expect(text()).not.toMatch(/We count/);
     toCard("plain");
     expect(text().indexOf("Read every draft before you send it")).toBeLessThan(text().indexOf("Was this challenge useful?"));
-    expect(text().indexOf("Was this challenge useful?")).toBeLessThan(text().indexOf("Join my 90-day challenge"));
+    expect(text().indexOf("Join my 90-day challenge")).toBeLessThan(text().indexOf("Was this challenge useful?"));
   });
 });
 

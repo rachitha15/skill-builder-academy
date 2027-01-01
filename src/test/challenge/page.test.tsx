@@ -5,7 +5,7 @@ import { ChallengeFeedback, RealWorkFollowUp } from "@/features/challenge/Challe
 import type { BrowserState } from "@/features/challenge/contract";
 import { STATE_COOKIE, emptyState, writeState } from "@/features/challenge/contract";
 import { JoinChallenge } from "@/features/challenge/JoinChallenge";
-import { ChallengeSection } from "@/launch/ChallengeSection";
+import { ChallengeHero, ChallengeProgress } from "@/launch/ChallengeSection";
 
 const remember = (state: Partial<BrowserState> | null) => {
   document.cookie = state ? `${STATE_COOKIE}=${writeState({ ...emptyState(), ...state })}; Path=/` : `${STATE_COOKIE}=; Max-Age=0; Path=/`;
@@ -20,7 +20,7 @@ function api({ counts = COUNTS as unknown, replies = [() => Response.json({ ok: 
     return (replies.length > 1 ? replies.shift()! : replies[0])();
   }));
 }
-const home = () => render(<MemoryRouter><ChallengeSection /></MemoryRouter>);
+const home = () => render(<MemoryRouter><ChallengeHero /><ChallengeProgress /></MemoryRouter>);
 const form = (next = <button>Next</button>) => render(<JoinChallenge source="reply-test" next={next} />);
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (value: string) => fireEvent.change(screen.getByLabelText("Your email"), { target: { value } });
@@ -56,7 +56,7 @@ describe("progress on the homepage", () => {
     home();
     await screen.findByText("The live progress numbers aren’t available right now.");
     expect(screen.queryByRole("progressbar")).toBeNull();
-    expect(screen.getByRole("link", { name: /Try Challenge #1/ }).getAttribute("href")).toBe("/reply-test");
+    expect(screen.getByRole("link", { name: "Or try Challenge #1 without joining" }).getAttribute("href")).toBe("/reply-test");
     api();
     press("Try again");
     await screen.findByRole("progressbar", { name: /^3 of 100/ });
@@ -64,11 +64,11 @@ describe("progress on the homepage", () => {
 });
 
 describe("joining", () => {
-  it("opens the form in the page only when asked, with emails unticked", () => {
+  it("comes first on the homepage, with emails unticked, without taking over the keyboard", () => {
     home();
-    expect(screen.queryByRole("textbox")).toBeNull();
-    press("Join the challenge");
-    expect(document.activeElement).toBe(screen.getByLabelText("Your email"));
+    expect(screen.getByRole("button", { name: "Join the challenge" }).className).toContain("bg-primary");
+    expect(screen.getByRole("link", { name: /without joining/ }).className).not.toContain("bg-primary");
+    expect(document.activeElement).toBe(document.body);
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     expect(document.querySelectorAll("input[required]")).toHaveLength(1);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -86,6 +86,23 @@ describe("joining", () => {
     // No email service is set up, so the page must not promise one.
     expect(document.body.textContent).not.toMatch(/inbox|sent you|check your email/i);
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/asha/i);
+  });
+  it("leads on to Challenge #1 after joining, and for anyone who already has", async () => {
+    home();
+    type("asha@example.com");
+    press("Join the challenge");
+    await screen.findByText("You’re in. Thank you!");
+    expect(screen.getAllByRole("link").map((a) => a.textContent!.trim())).toEqual(["Start Challenge #1"]);
+    cleanup();
+    remember({ joined: true });
+    home();
+    expect(screen.getAllByRole("link").map((a) => a.textContent!.trim())).toEqual(["Start Challenge #1"]);
+  });
+  it("keeps where someone came from when they go on to the challenge", () => {
+    window.history.pushState({}, "", "/?source=Instagram&email=x@y.z");
+    home();
+    expect(screen.getByRole("link", { name: /without joining/ }).getAttribute("href")).toBe("/reply-test?source=instagram");
+    window.history.pushState({}, "", "/");
   });
   it("catches a wrong email before sending", () => {
     form();

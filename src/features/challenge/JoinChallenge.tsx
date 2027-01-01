@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { focusRing, primaryButton, secondaryButton } from '@/features/reply-test/components/ui';
 import type { Result } from './api';
 import { join, send, useBrowserState } from './api';
+import { countStep } from './counts';
 import type { Source } from './contract';
 
 const PROBLEMS: Record<Exclude<Result, 'ok'>, string> = {
@@ -82,7 +83,10 @@ function JoinForm({ source, autoFocus, onJoined }: { source: Source; autoFocus: 
     setSending(true);
     setProblem(null);
     const result = await join({ email: address, updates, source, fax: String(form.get('fax') ?? '') });
-    if (result === 'ok') return onJoined(placeOf(formRef.current));
+    if (result === 'ok') {
+      countStep('joined');
+      return onJoined(placeOf(formRef.current));
+    }
     setSending(false);
     setProblem(result);
     if (result === 'invalid' && placeOf(formRef.current) === 'here') email.current?.focus();

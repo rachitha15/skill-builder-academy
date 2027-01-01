@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBrowserState } from '@/features/challenge/api';
 import type { Analytics } from './analytics';
 import { Feedback } from './components/Feedback';
 import { InstructionCard } from './components/InstructionCard';
@@ -27,6 +28,11 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
   const [sessionId] = useState(newId);
   const card = buildCard(cardPreferences(state), asIs);
   usePreloadedPoses();
+  // With the card copied, joining is the next thing to do.
+  const { joined } = useBrowserState();
+  const [copied, setCopied] = useState<number | null>(null);
+  const [asked, setAsked] = useState(false); // The form is on screen now, with its own button.
+  const inviting = copied === state.startedAt && !joined;
 
   // New screen: start at the top and tell screen readers where they are.
   const view = `${state.startedAt}:${position}`;
@@ -95,11 +101,23 @@ export function ReplyTest({ live, analytics }: { live: LiveDrafts | null; analyt
             ? <Next onClick={test.next}>Give it a new email</Next>
             : <button type="button" disabled className={wide}>Pick one to continue</button>)}
           {screen === 'payoff' && <Next onClick={test.next}>Get my instructions</Next>}
-          {screen === 'card' && <CopyButton className="min-w-0 flex-1 basis-40" text={card} target={cardText} label="Copy my instructions" onCopied={() => analytics.track('instructions_copied')} />}
+          {screen === 'card' && (
+            <CopyButton
+              className={inviting ? 'min-w-24' : 'min-w-0 flex-1 basis-40'} text={card} target={cardText} label="Copy my instructions" quiet={inviting}
+              onCopied={() => { setCopied(state.startedAt); analytics.track('instructions_copied'); }}
+            />
+          )}
+          {screen === 'card' && inviting && !asked && <button type="button" onClick={() => { showJoin(); setAsked(true); }} className={wide}>Join challenge</button>}
         </div>
       </div>
     </div>
   );
+}
+
+function showJoin() {
+  const section = document.getElementById('join-challenge');
+  section?.scrollIntoView({ block: 'start' });
+  section?.querySelector<HTMLElement>('input[name=email]')?.focus({ preventScroll: true });
 }
 
 const wide = cn(primaryButton, 'min-w-0 flex-1 basis-40 break-words');

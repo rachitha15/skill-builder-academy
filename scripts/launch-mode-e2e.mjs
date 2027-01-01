@@ -105,14 +105,14 @@ try {
     const hrefs = await page.locator('a').evaluateAll((all) => all.map((a) => a.getAttribute('href')));
     check('homepage links only to itself, the Reply Test, the author and the three surveys', hrefs.every((h) => ['/', '/reply-test', 'https://rachithasuresh.com'].includes(h) || /^https:\/\/(www\.omnicalculator\.com|www-cms\.pipedriveassets\.com|preply\.com)\//.test(h)), hrefs.join(' '));
     check('homepage does not mention courses', !/course|module|playbooks with AI/i.test(await page.locator('body').innerText()));
-    await page.getByRole('link', { name: 'Meet your intern' }).click();
+    await page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
     await page.waitForURL('**/reply-test');
     check('anonymous visitor completes the exercise from the homepage', await complete(page));
     check('that visit made no backend request at all', backend.length === 0, backend.join(' '));
     check('that visit left nothing in localStorage or cookies', (await page.evaluate(() => localStorage.length)) === 0 && (await context.cookies()).length === 0);
     await page.getByRole('link', { name: 'Untutorial home' }).click();
-    await page.getByRole('heading', { name: 'Train your AI intern in 60 seconds' }).waitFor();
-    check('homepage title is back after leaving the exercise', (await page.title()) === 'Untutorial: train your AI intern in 60 seconds', await page.title());
+    await page.getByRole('heading', { name: 'Join my 90-day AI challenge' }).waitFor();
+    check('homepage title is back after leaving the exercise', (await page.title()) === 'Join my 90-day AI challenge | Untutorial', await page.title());
     check('no page errors', problems.length === 0, problems.join(' | '));
     await context.close();
   }
@@ -133,9 +133,9 @@ try {
     const after = await page.evaluate(() => [localStorage.getItem('untutorial-progress'), localStorage.getItem('untutorial-lenny-progress')]);
     check('saved course progress is untouched', after.every((v) => v === progress));
     check('course addresses made no backend request', backend.length === 0, backend.join(' '));
-    await page.getByRole('link', { name: 'Meet your intern' }).click();
-    await page.waitForURL('**/reply-test');
-    check('coming soon leads to the Reply Test', problems.length === 0, problems.join(' | '));
+    await page.getByRole('link', { name: 'Join the challenge' }).click();
+    await title(page, 'Join my 90-day AI challenge').waitFor();
+    check('coming soon leads to joining the challenge', problems.length === 0, problems.join(' | '));
     await context.close();
   }
 
@@ -221,10 +221,10 @@ try {
     const { context, page } = await open();
     await page.route(/ReplyTest-.*\.js/, (route) => route.abort());
     await page.goto(launch.base);
-    await page.getByRole('link', { name: 'Meet your intern' }).click();
+    await page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
     const told = await page.getByRole('button', { name: 'Reload' }).waitFor().then(() => true, () => false);
     await page.goBack();
-    check('Back from a failed download shows the homepage again', told && (await title(page, 'Train your AI intern in 60 seconds').waitFor().then(() => true, () => false)));
+    check('Back from a failed download shows the homepage again', told && (await title(page, 'Join my 90-day AI challenge').waitFor().then(() => true, () => false)));
     await context.close();
   }
 
@@ -233,7 +233,7 @@ try {
     const { context, page } = await open({ viewport: { width, height: 844 } });
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }));
     await page.goto(launch.base);
-    await title(page, 'Train your AI intern in 60 seconds').waitFor();
+    await title(page, 'Join my 90-day AI challenge').waitFor();
     check(`home at ${width}px fits with text at 200%`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await context.close();
   }
@@ -248,7 +248,8 @@ try {
         const doc = document.documentElement;
         if (doc.scrollWidth > doc.clientWidth) return 'horizontal overflow';
         const small = [...document.querySelectorAll('a, button')].filter((el) => { const r = el.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; });
-        const cta = [...document.querySelectorAll('main a')].find((a) => a.textContent.includes('Meet your intern')).getBoundingClientRect();
+        // On the smallest phones the email box is in view and its button just below.
+        const cta = (document.querySelector(innerHeight < 600 ? 'main input[name=email]' : 'main button[type=submit]') ?? [...document.querySelectorAll('main a')].find((a) => a.textContent.includes('Join the challenge'))).getBoundingClientRect();
         return small.length ? `small target: ${small[0].textContent}` : cta.bottom > innerHeight ? 'main button is below the fold' : '';
       });
       check(`${name} at ${width}px: fits, targets are large enough, button visible at once`, !issue, issue);

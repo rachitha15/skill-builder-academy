@@ -57,9 +57,7 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
       </div>
       <p className="mt-4 leading-relaxed text-muted-foreground">AI can still get things wrong, even with good instructions. Read every draft before you send it.</p>
       <div className="mt-6 space-y-8 border-t border-border pt-6">
-        {returning && joined && <RealWorkFollowUp challenge={challenge.id} question={challenge.question} />}
-        <ChallengeFeedback key={timesLeft} challenge={challenge.id} onRate={(rating) => analytics.track('usefulness_rated', { rating })} />
-        <section aria-label="90-day challenge">
+        <section id="join-challenge" aria-label="90-day challenge" className={cn(!wasJoined && 'rounded-lg border border-primary bg-card p-4 sm:p-5')}>
           {!wasJoined && !joined && (
             <>
               <h2 className="text-xl font-bold">Join my 90-day challenge</h2>
@@ -68,6 +66,8 @@ export function InstructionCard({ card, target, analytics }: { card: string; tar
           )}
           <JoinChallenge source="reply-test" onLeft={() => { if (document.activeElement?.tagName !== 'TEXTAREA') setTimesLeft((n) => n + 1); }} next={<button type="button" onClick={backToCard} className={secondaryButton}>Back to my instructions</button>} />
         </section>
+        {returning && joined && <RealWorkFollowUp challenge={challenge.id} question={challenge.question} />}
+        <ChallengeFeedback key={timesLeft} challenge={challenge.id} onRate={(rating) => analytics.track('usefulness_rated', { rating })} />
       </div>
     </>
   );

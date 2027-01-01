@@ -246,7 +246,7 @@ try {
     'anonymous visitor': async () => {
       const { context, page, problems, api } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
       await page.goto(launch ? base : `${base}/reply-test`);
-      if (launch) await page.getByRole('link', { name: 'Meet your intern' }).click();
+      if (launch) await page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
       const card = await toCard(page);
       await button(page, 'Copy my instructions').click();
       await button(page, 'Copied').waitFor();
@@ -264,6 +264,40 @@ try {
       check('a comment can be taken back', (await sees(page, 'Removed.')) && (await count('challenge_feedback', "comment = 'Short and clear'")) === 0);
       check('anonymous feedback and comment are saved, apart from signups', saved && commented && !problems.length, problems.join());
       await context.close();
+    },
+    'invited inside the exercise': async () => {
+      const { context, page, problems } = await open();
+      await page.addInitScript(() => {
+        window.steps = [];
+        let hook;
+        window.va = (kind, value) => { if (kind === 'beforeSend') hook = value; else if (hook) window.steps.push(new URL(hook({ url: location.href }).url).pathname); };
+      });
+      await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }); });
+      await page.goto(`${base}${launch ? '/' : '/reply-test'}?source=linkedin`);
+      if (launch) await page.getByRole('link', { name: 'Or try Challenge #1 without joining' }).click();
+      const inside = page.url().endsWith('/reply-test?source=linkedin');
+      await toCard(page);
+      await button(page, 'Copy my instructions').click();
+      await button(page, 'Join challenge').click();
+      const ready = (await page.evaluate(() => document.activeElement?.getAttribute('name'))) === 'email' && (await button(page, 'Join challenge').count()) === 0 && (await page.getByLabel('Your email').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight - 70; }));
+      await page.keyboard.type('invited@example.com');
+      await page.keyboard.press('Enter');
+      await sees(page, 'You’re in. Thank you!');
+      const steps = await page.evaluate(() => window.steps);
+      check('after copying, the main button leads to joining', ready && (await count('challenge_participants', "email = 'invited@example.com'")) === 1 && !problems.length, problems.join());
+      check('visits and joins are counted by where people came from, with nothing personal', inside && steps.filter((s) => s.startsWith('/challenge/')).join() === `${launch ? '/challenge/visit/linkedin,' : ''}/challenge/joined/linkedin` && steps.includes('/reply-test/start/linkedin') && !steps.join().includes('invited'), steps.join());
+      await context.close();
+
+      const early = await open();
+      await early.page.goto(`${base}/reply-test`);
+      await early.page.getByText('Join first').click();
+      await early.page.getByLabel('Your email').fill('early@example.com');
+      await button(early.page, 'Join the challenge').click();
+      const welcomed = await sees(early.page, 'You’re in. Thank you!');
+      await toCard(early.page);
+      await early.page.waitForTimeout(300);
+      check('joining on the first screen works, and the finish is credited', welcomed && (await early.page.getByLabel('Your email').count()) === 0 && (await count('challenge_completions c JOIN challenge_participants p ON p.id = c.participant_id', "p.email = 'early@example.com'")) === 1);
+      await early.context.close();
     },
     'joining at the end': async () => {
       const { context, page, problems, api } = await open();
@@ -481,7 +515,7 @@ try {
     await button(page, 'Join the challenge').click();
     const welcomed = await sees(page, 'You’re in. Thank you!');
     await shot(page, 'home-joined');
-    await page.getByRole('link', { name: 'Try Challenge #1' }).click();
+    await page.getByRole('link', { name: 'Start Challenge #1' }).click();
     await page.getByRole('heading', { level: 1, name: 'Meet your AI intern' }).waitFor();
     await toCard(page);
     await page.waitForTimeout(300);

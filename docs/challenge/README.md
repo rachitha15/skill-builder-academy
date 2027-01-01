@@ -51,7 +51,7 @@ It sends one short email, and only to people who tick the box. An address gets a
 
 ### Bringing the courses back
 
-The homepage section, with the progress numbers, day counter and signup, shows only in launch mode. With `VITE_LAUNCH_MODE` set to `full`, people can join, answer and leave only at the end of the Reply Test.
+The homepage section, with the progress numbers, day counter and signup, shows only in launch mode. With `VITE_LAUNCH_MODE` set to `full`, people can join, answer and leave only inside the Reply Test.
 
 ## Your dashboard
 
@@ -60,6 +60,24 @@ Open `https://www.untutorial.in/api/owner` and enter the password. You stay sign
 It shows signups and their dates, who agreed to emails, who finished, ratings, real-work answers and comments. Ratings from people who joined and anonymous ratings are separate.
 
 **Emailing people about a new challenge.** Download the CSV just before you send, so it leaves out anyone who has unsubscribed. Every row has that person's own `unsubscribe_link`: put it in their email. Never put one person's link in an email to everyone.
+
+## Links to share
+
+These open the page that asks people to join, and count where they came from:
+
+- `https://www.untutorial.in/?source=instagram`
+- `https://www.untutorial.in/?source=linkedin`
+- `https://www.untutorial.in/?source=youtube`
+
+In Vercel, open **Analytics** and look under **Pages**. Compare visitors, not views.
+
+| Page | Counts |
+|---|---|
+| `/challenge/visit/…` | Opened the join page |
+| `/challenge/joined/…` | Joined, from the join page or inside a challenge |
+| `/reply-test/start/…` | Opened Challenge #1 |
+
+A link to `/reply-test?source=…` skips the join page and opens Challenge #1 directly. Your dashboard has the exact number of signups: analytics can miss people who block it, and counts someone who joins twice.
 
 ## What counts
 

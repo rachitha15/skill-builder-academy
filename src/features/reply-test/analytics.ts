@@ -95,11 +95,13 @@ export function stepPath(event: EventName, payload: EventPayload): string {
  * The address is changed for this one view only. Passing `path` with the view would be
  * shorter, but Vercel's script keeps that path and gives it to every later page too.
  */
-export const vercelTransport: Transport = (event, payload) => {
-  const url = window.location.origin + stepPath(event, payload);
+export const vercelTransport: Transport = (event, payload) => sendPageView(stepPath(event, payload));
+
+export function sendPageView(path: string): void {
+  const url = window.location.origin + path;
   window.va?.('beforeSend', (view: { url: string }) => ({ ...view, url }));
   window.va?.('pageview', {});
   window.va?.('beforeSend', (view: { url: string }) => view);
-};
+}
 
 export const analytics = createAnalytics({ enabled: ANALYTICS_ENABLED, transport: vercelTransport });
