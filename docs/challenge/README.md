@@ -2,7 +2,7 @@
 
 Optional signup, feedback, public progress and a private owner page. The Reply Test and every future challenge work without any of it.
 
-**Status: the tables are in the live Supabase project and the settings are in Vercel. The feature itself is not live until this branch is merged.** If a setting is missing or the database is paused, the homepage says "The live progress numbers aren't available right now" and joining says it couldn't be confirmed.
+**Status: launched on 1 January 2027.** If a setting is missing or the database is paused, the homepage says "The live progress numbers aren't available right now" and joining says it couldn't be confirmed.
 
 ## Set it up
 
@@ -28,15 +28,15 @@ The secret key can read and change everything in the Supabase project. Don't put
 
 Settings apply to new deployments only, so redeploy after adding them.
 
-### 3. Set the start date, when you're sure of it
+### 3. Start date
 
-In `.env`, set the first day in India, then deploy:
+Day 1 is 1 January 2027, so day 90 is 31 March. To change it, edit the first day in India in `.env`, then deploy:
 
 ```
-VITE_CHALLENGE_START_DATE="2027-01-04"
+VITE_CHALLENGE_START_DATE="2027-01-01"
 ```
 
-The homepage then shows "Starts 4 January 2027", "Day 1 of 90" and so on, changing at midnight in India. While it's blank, no date appears. A mistyped date stops the build.
+The homepage shows "Day 1 of 90" and so on, changing at midnight in India. Before a future date it shows "Starts" and the date. If it's blank, no date appears. A mistyped date stops the build.
 
 ### 4. Welcome email (optional)
 

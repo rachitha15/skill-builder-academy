@@ -173,7 +173,7 @@ Optional signup, feedback, public progress and a private owner page. Everything 
 - Server settings (`CHALLENGE_*`) live in Vercel, never in `.env` or a `VITE_` variable. Without them the page says its numbers are unavailable and everything else works
 - "Helped" counts people who joined and said a challenge helped with real work, once each. Signups and "useful" ratings never count towards the 100
 - Never tell a visitor that an email has already joined, and never give a browser access to a signup because someone typed its email
-- `VITE_CHALLENGE_START_DATE` in `.env` is blank until the owner confirms a date
+- `VITE_CHALLENGE_START_DATE` in `.env` is day 1 in India: 1 January 2027, so day 90 is 31 March
 - Dashboard: `/api/owner`. Tests: `npm test`, plus `scripts/challenge-e2e.mjs`
 
 ---
