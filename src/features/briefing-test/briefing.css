@@ -1,0 +1,30 @@
+/* Decoration only: final positions and colours are the normal styles, so nothing waits for these. */
+.seat { position: relative; height: 1.125rem; border-radius: 3px; border: 1.5px solid hsl(var(--foreground) / 0.25); }
+.seat-confirmed { background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+.seat-held { border-color: hsl(var(--secondary)); background: repeating-linear-gradient(135deg, hsl(var(--secondary) / 0.55) 0 2px, transparent 2px 6px); }
+/* The line people have to reach. It sits just after the seat that reaches it. */
+.seat-needed::after { content: ''; position: absolute; top: -5px; bottom: -5px; right: -5px; width: 3px; border-radius: 2px; background: hsl(var(--foreground)); }
+
+@media (forced-colors: active) {
+  .seat { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
+  .seat-confirmed { background: Highlight; border-color: Highlight; }
+  .seat-held { border-style: dashed; }
+  .seat-needed::after { background: CanvasText; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seat-moved { animation: seat-moved 480ms ease-out backwards; animation-delay: calc(500ms + var(--turn) * 110ms); }
+  .stamp-in { animation: stamp-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+  .stamp-late { animation-delay: 1500ms; }
+  .drop-in { animation: drop-in 320ms ease-out backwards; }
+  .reading::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 35%; background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.28), transparent); animation: reading 900ms linear infinite; }
+  .pip-busy picture { display: block; height: 100%; width: 100%; animation: pip-busy 520ms ease-in-out infinite alternate; transform-origin: 50% 100%; }
+}
+@keyframes seat-moved {
+  from { background: repeating-linear-gradient(135deg, hsl(var(--secondary) / 0.55) 0 2px, transparent 2px 6px); border-color: hsl(var(--secondary)); transform: none; }
+  55% { transform: translateY(-5px) scale(1.25); }
+}
+@keyframes stamp-in { from { opacity: 0; transform: scale(1.9) rotate(-8deg); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes reading { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@keyframes pip-busy { from { transform: rotate(-2deg); } to { transform: translateY(-3px) rotate(2deg); } }

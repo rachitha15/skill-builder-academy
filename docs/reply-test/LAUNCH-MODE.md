@@ -16,6 +16,7 @@ VITE_LAUNCH_MODE="full"         # the full site with its courses
 | `/` | Challenge homepage (`src/launch/LaunchHome.tsx`) | Original homepage |
 | `/course` and everything under it | Coming-soon page, at the same address | Original pages and redirects |
 | `/reply-test` | The Reply Test | The Reply Test |
+| `/briefing-test` | Private preview of Challenge #2. Page not found on the live site: see `docs/briefing-test/README.md` | Page not found |
 | `/survey` | Unchanged. Not linked, but old links work | Unchanged |
 
 The page title, description, structured data and share image also change, so link previews stop advertising the courses.

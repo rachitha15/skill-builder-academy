@@ -14,13 +14,15 @@ import { LaunchHome } from './LaunchHome';
 // (The survey is a separate download, as it was: not linked, but old links still work.)
 const ReplyTest = lazy(() => import('@/pages/ReplyTest'));
 const Survey = lazy(() => import('@/pages/Survey'));
+// Challenge #2, a private preview. vite.config.ts leaves it out of the live site. Nothing links to it.
+const BriefingTest = import.meta.env.VITE_BRIEFING_TEST === 'true' ? lazy(() => import('@/pages/BriefingTest')) : null;
 
-/** Title and share text for every page except /reply-test, which sets its own. */
+/** Title and share text for every page except the challenges, which set their own. */
 function LaunchHead() {
   const { pathname } = useLocation();
   useEffect(() => {
     document.getElementById('canonical-link')?.setAttribute('href', `https://untutorial.in${pathname}`);
-    if (!/^\/reply-test\/?$/i.test(pathname)) applyPageMeta(meta.launchSite);
+    if (!/^\/(reply|briefing)-test\/?$/i.test(pathname)) applyPageMeta(meta.launchSite);
     if (/^\/course(\/|$)/i.test(pathname)) document.title = 'Courses are coming soon | Untutorial';
   }, [pathname]);
   return null;
@@ -41,6 +43,7 @@ const LaunchApp = () => (
       <Routes>
         <Route path="/" element={<LaunchHome />} />
         <Route path="/reply-test" element={<Download key="reply-test"><ReplyTest /></Download>} />
+        {BriefingTest && <Route path="/briefing-test" element={<Download key="briefing-test"><BriefingTest /></Download>} />}
         <Route path="/course/*" element={<CoursesComingSoon />} />
         <Route path="/survey" element={<Download key="survey"><Survey /></Download>} />
         <Route path="*" element={<NotFound />} />

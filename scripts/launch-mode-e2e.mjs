@@ -97,6 +97,10 @@ try {
   let refused = false;
   await site('typo', { VITE_LAUNCH_MODE: 'replytest' }).catch((e) => { refused = /VITE_LAUNCH_MODE/.test(e.message); });
   check('a misspelt flag stops the build', refused);
+  // Challenge #2 is a private preview: Vercel's production builds must not contain it.
+  const shipped = (outDir) => readdirSync(outDir, { recursive: true }).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => f + readFileSync(path.join(outDir, f), 'utf8')).join('\n');
+  const live2 = await site('production', { VITE_LAUNCH_MODE: 'reply-test', VERCEL_ENV: 'production' });
+  check('a production build leaves out the Briefing Test, and a preview has it', !/briefing.?test/i.test(shipped(live2.outDir)) && /briefing-test/.test(shipped(launch.outDir)));
 
   // --- Homepage, then an anonymous run to the end
   {

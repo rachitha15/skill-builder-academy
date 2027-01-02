@@ -19,14 +19,14 @@ export function applyPageMeta({ title, description, url }: { title: string; desc
 }
 
 /** Title, share text and noindex for this route only. Site defaults return on exit. */
-export function usePageMeta(): void {
+export function usePageMeta(page: { title: string; description: string; url: string } = meta.replyTest, indexable = meta.indexable): void {
   useEffect(() => {
-    applyPageMeta(meta.replyTest);
-    const robots = meta.indexable ? null : upsert('name', 'robots');
+    applyPageMeta(page);
+    const robots = indexable ? null : upsert('name', 'robots');
     if (robots) robots.content = 'noindex';
     return () => {
       applyPageMeta(meta.site);
       document.head.querySelector('meta[name="robots"]')?.remove();
     };
-  }, []);
+  }, [page, indexable]);
 }

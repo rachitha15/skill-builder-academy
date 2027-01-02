@@ -116,7 +116,7 @@ export function Feedback({ state, onToggle, onAsIs, bar }: { state: TestState; o
   );
 }
 
-function Choice({ on, dim, onClick, children, className }: { on: boolean; dim?: boolean; onClick: () => void; children: string; className?: string }) {
+export function Choice({ on, dim, onClick, children, className }: { on: boolean; dim?: boolean; onClick: () => void; children: string; className?: string }) {
   return (
     <button
       type="button"

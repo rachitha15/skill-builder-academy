@@ -194,3 +194,17 @@ Optional signup, feedback, public progress and a private owner page. Everything 
 - `vite.config.ts` writes `dist/reply-test/index.html` with this page's share text and `noindex`. To allow indexing, set `indexable` in `src/features/reply-test/page-meta.json`
 - Usage events are on (`VITE_REPLY_TEST_ANALYTICS` in `.env`). They are page views in the existing Vercel Analytics, such as `/reply-test/vote/with`, because custom events need a paid plan. Fixed labels only, never text or IDs
 - Tests: `npm test`, plus `scripts/reply-test-e2e.mjs` in a browser
+
+---
+
+## The Briefing Test (private preview)
+
+Challenge #2 at `/briefing-test`: give Pip two sources and a clear request, then rerun the same setup when a late message arrives. Full notes and pilot script: `docs/briefing-test/README.md`.
+
+- **Not public.** `vite.config.ts` leaves it out of Vercel production builds (`VERCEL_ENV`). Don't link to it or add it to `CHALLENGES` until the owner releases it
+- Page: `src/pages/BriefingTest.tsx`, routed only in `LaunchApp.tsx`. Everything else: `src/features/briefing-test/`. It reuses parts of `src/features/reply-test/`, which is live: check that page after changing them
+- No AI, server or database. Say that answers were written in advance, and never that a real AI is sure to do the same
+- Figures, documents, claims and their source lines are all built from `sources.ts`. Don't write a number anywhere else
+- Usage events send only the fixed labels in `analytics.ts`, never anything typed
+- sessionStorage key: `untutorial-briefing-test`
+- Tests: `npm test`, plus `scripts/briefing-test-e2e.mjs` in a browser
